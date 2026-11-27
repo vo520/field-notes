@@ -189,6 +189,13 @@ const copy = siteConfig.ui.commandPalette;
     };
 
     const onInputKeydown = (event: KeyboardEvent) => {
+      // <input type="search"> 有内容时按 Esc 只清空自身、不会冒泡触发 dialog 原生关闭，
+      // 导致命令面板需要按两次 Esc；与帮助/灯箱保持一致，首次 Esc 直接关闭面板
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dialog.close();
+        return;
+      }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         if (matches.length === 0) return;

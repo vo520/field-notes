@@ -861,6 +861,8 @@ describe('light monochrome layout', () => {
     const admin = read('src/pages/admin/index.astro');
 
     expect(palette).toContain(':global(html:has(.command-dialog[open]))');
+    // type=search 有内容时原生 Esc 只清空输入，必须显式关闭面板，与帮助/灯箱一致
+    expect(palette).toContain("if (event.key === 'Escape')");
     expect(shortcuts).toContain(':global(html:has(.shortcuts-dialog[open]))');
     // 从命令面板进入帮助时，不能把已关闭面板里的输入框记成返回焦点
     expect(shortcuts).toContain("active.closest('dialog:not([open])')");

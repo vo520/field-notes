@@ -2,6 +2,7 @@
 import { siteConfig } from '../config/site';
 import type { ProjectCategory } from '../lib/projects';
 import type { ProjectData } from '../lib/project-schema';
+import { toTagSlug } from '../lib/slug';
 
 import TagList from './TagList.astro';
 
@@ -57,7 +58,7 @@ const showSeries = articleCount > 0 && Boolean(articleCountTemplate && seriesCta
   data-project-card
   data-project-category={category}
   data-project-status={status}
-  data-project-tech={tech.map((item) => item.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '')).join(' ')}
+  data-project-tech={tech.map(toTagSlug).join(' ')}
   data-project-tech-label={tech.join(' ')}
   data-project-title={title}
   data-project-description={description}

@@ -604,6 +604,16 @@ describe('project publishing rules', () => {
       expect(gallery.match(/class="project-filter-row"[^>]*tabindex="0"/g)).toHaveLength(3);
     });
 
+    it('uses the shared tag slug for tech filters so C++ and Node.js stay clickable', () => {
+      const card = readFileSync('src/components/ProjectCard.astro', 'utf8');
+      const gallery = readFileSync('src/components/ProjectGallery.astro', 'utf8');
+
+      // 筛选按钮用 toTagSlug，卡片属性必须同口径；自写正则会把 C++ 压成 c，按钮永远匹配不到
+      expect(card).toContain("import { toTagSlug } from '../lib/slug';");
+      expect(card).toContain('data-project-tech={tech.map(toTagSlug).join(\' \')}');
+      expect(gallery).toContain("import { toTagSlug } from '../lib/slug';");
+    });
+
     it('renders every project image at the real 1440 by 900 ratio without cropping', () => {
       const card = readFileSync('src/components/ProjectCard.astro', 'utf8');
       const layout = readFileSync('src/layouts/ProjectLayout.astro', 'utf8');
