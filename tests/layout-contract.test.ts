@@ -871,6 +871,26 @@ describe('light monochrome layout', () => {
     expect(admin).toContain('--shadow-float');
   });
 
+  it('keeps one chapter index per breakpoint and puts the project cover right under the title', () => {
+    const article = read('src/layouts/ArticleLayout.astro');
+    const toc = read('src/components/TableOfContents.astro');
+    const project = read('src/layouts/ProjectLayout.astro');
+
+    // 桌面侧栏 toc 带滚动高亮，胶囊目录只在侧栏隐藏的窄屏/触屏出现
+    expect(article).toContain('@media (min-width: 1025px) and (pointer: fine)');
+    expect(article).toContain('.article-outline { display: none; }');
+    expect(toc).toContain('@media (max-width: 1024px), (pointer: coarse)');
+
+    // 封面属于首屏视觉主体，排在模块亮点之前
+    expect(project.indexOf('class="project-showcase"')).toBeLessThan(
+      project.indexOf('class="project-highlights"'),
+    );
+
+    // hero 上留白收紧到 80px 上限
+    expect(article).toContain('padding-block: clamp(64px, 7vw, 80px) 48px;');
+    expect(project).toContain('padding-block: clamp(64px, 7vw, 80px) 56px;');
+  });
+
   it('prints scroll stages as static content instead of viewport-sized blanks', () => {
     const gallery = read('src/components/ProjectScrollGallery.astro');
     const screenshots = read('src/components/ProjectScreenshots.astro');

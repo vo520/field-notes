@@ -243,7 +243,7 @@ if (breadcrumbList) jsonLd.push(breadcrumbList);
 <style>
   .article-hero {
     max-width: var(--content-narrow);
-    padding-block: clamp(64px, 8vw, 104px) 56px;
+    padding-block: clamp(64px, 7vw, 80px) 48px;
     text-align: left;
   }
 
@@ -354,6 +354,12 @@ if (breadcrumbList) jsonLd.push(breadcrumbList);
 
   .article-outline a:hover { border-color: var(--accent); background: var(--accent-soft); }
   .article-outline a span { color: var(--muted-weak); font-variant-numeric: tabular-nums; }
+
+  /* 桌面侧栏 toc 已提供全章目录与滚动高亮，顶部胶囊只作窄屏/触屏入口；
+     断点与 TableOfContents 的隐藏条件互补，任何视口都恰好保留一份目录 */
+  @media (min-width: 1025px) and (pointer: fine) {
+    .article-outline { display: none; }
+  }
 
   .article-cover {
     margin: 32px 0 0;

@@ -112,6 +112,12 @@ const projectSections = [
         </dl>
       </div>
 
+      {data.cover && (
+        <figure class="project-showcase">
+          <img src={data.cover} alt={siteConfig.projectPage.coverAltTemplate.replace('{title}', data.title)} width="1440" height="900" loading="eager" fetchpriority="high" decoding="async" />
+        </figure>
+      )}
+
       {data.modules?.length ? (
         <section class="project-highlights" aria-labelledby="project-highlights-title">
           <h2 id="project-highlights-title">{siteConfig.projectPage.capabilities.modules}</h2>
@@ -126,12 +132,6 @@ const projectSections = [
           </ol>
         </section>
       ) : null}
-
-      {data.cover && (
-        <figure class="project-showcase">
-          <img src={data.cover} alt={siteConfig.projectPage.coverAltTemplate.replace('{title}', data.title)} width="1440" height="900" loading="eager" fetchpriority="high" decoding="async" />
-        </figure>
-      )}
     </header>
 
     {data.screenshots && (
@@ -240,7 +240,7 @@ const projectSections = [
   .project-hero {
     /* 章节导航跳到"概览"时容器顶部会停在悬浮头部下方 */
     scroll-margin-top: var(--header-offset);
-    padding-block: clamp(64px, 8vw, 96px) 64px;
+    padding-block: clamp(64px, 7vw, 80px) 56px;
     border-bottom: 1px solid var(--border);
   }
 
@@ -329,7 +329,7 @@ const projectSections = [
 
   .project-showcase {
     overflow: hidden;
-    margin: 44px 0 0;
+    margin: 32px 0 0;
     aspect-ratio: 16 / 10;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
