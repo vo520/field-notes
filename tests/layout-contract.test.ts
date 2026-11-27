@@ -447,7 +447,9 @@ describe('light monochrome layout', () => {
     expect(palette).toContain("dialog.addEventListener('close'");
 
     // 搜索高亮跳转前先停惯性滚轮，否则会被衰减中的 instant 写入覆盖
-    expect(prose).toMatch(/const jumpToHit = \(\) => \{[\s\S]*?smoothScroll\.halt\(\)/);
+    // （helper 提出来后，halt 位于 scrollToHit 内，jumpToHit 调用它）
+    expect(prose).toMatch(/const scrollToHit = \(index: number, behavior: ScrollBehavior\) => \{[\s\S]*?smoothScroll\.halt\(\)/);
+    expect(prose).toContain('scrollToHit(hitIndex, \'smooth\')');
   });
 
   it('serves the site navigation index as a fetched asset instead of inline json', () => {
@@ -890,7 +892,10 @@ describe('light monochrome layout', () => {
     expect(progress).toContain('data-resume-message role="status" aria-live="polite"');
     expect(progress).toContain('@media (pointer: coarse)');
     expect(article).toContain('.article-outline a,\n    .inline-toc li a');
-    expect(prose).toContain("behavior: reduceMotion.matches ? 'instant' : 'smooth'");
+    expect(prose).toContain("behavior: reduceMotion.matches ? 'instant' : behavior");
+    // 高亮首处定位与后续跳转共用同一个滚动助手，惯性滚轮必须先停
+    expect(prose).toContain('const scrollToHit = (index: number, behavior: ScrollBehavior) => {');
+    expect(prose).toContain('scrollToHit(0, \'auto\')');
     expect(admin).toContain('--shadow-float');
   });
 

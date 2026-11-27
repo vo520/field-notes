@@ -185,6 +185,15 @@ const highlight = siteConfig.ui.searchHighlight;
       .replace('{query}', query);
     hitBar.hidden = false;
   };
+  const scrollToHit = (index: number, behavior: ScrollBehavior) => {
+    // 先停掉惯性滚轮：否则衰减中的惯性帧会用 instant scrollTo 覆盖这次跳转
+    smoothScroll.halt();
+    hits[index]?.scrollIntoView({
+      block: 'center',
+      // CSS 的 reduced-motion 规则管不到 JS 显式传入的 smooth
+      behavior: reduceMotion.matches ? 'instant' : behavior,
+    });
+  };
   try {
     const raw = sessionStorage.getItem('search-highlight');
     if (raw) {
@@ -230,22 +239,23 @@ const highlight = siteConfig.ui.searchHighlight;
         });
         hits = [...document.querySelectorAll<HTMLElement>('mark.search-hit')];
         if (hits.length > 0) {
-          hitIndex = -1;
+          hitIndex = 0;
           showHitBar(count, query);
+          // 高亮可能远在文末（实测首处可达 1 万像素外）。不定位的话，
+          // 底部提示条只告诉「有几处」，用户仍要自己翻到命中位置。
+          scrollToHit(0, 'auto');
+          // 阅读恢复条与高亮提示条都占底部、语义也冲突（一个要回到旧位置，一个要跳到命中处）。
+          // 高亮是用户刚发起的主动操作，优先保留它的提示条。
+          const resumeBar = document.querySelector<HTMLElement>('[data-reading-resume]');
+          if (resumeBar) resumeBar.hidden = true;
         }
       }
     }
   } catch { /* ignore */ }
   const jumpToHit = () => {
     if (hits.length === 0) return;
-    // 先停掉惯性滚轮：否则衰减中的惯性帧会用 instant scrollTo 覆盖这次跳转
-    smoothScroll.halt();
     hitIndex = (hitIndex + 1) % hits.length;
-    hits[hitIndex]?.scrollIntoView({
-      block: 'center',
-      // CSS 的 reduced-motion 规则管不到 JS 显式传入的 smooth
-      behavior: reduceMotion.matches ? 'instant' : 'smooth',
-    });
+    scrollToHit(hitIndex, 'smooth');
   };
   const clearHits = () => {
     hits.forEach((mark) => {
