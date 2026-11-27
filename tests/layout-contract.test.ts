@@ -541,6 +541,13 @@ describe('light monochrome layout', () => {
     expect(layout).not.toContain("label: '项目复盘'");
   });
 
+  it('keeps stack cards free of the redundant self tag chip', () => {
+    // 卡片标题已是 stack.label，正文再渲染一个同名纯展示 chip 属于重复信息
+    const stacks = read('src/pages/stacks.astro');
+    expect(stacks).not.toContain('<TagList');
+    expect(stacks).not.toContain("import TagList");
+  });
+
   it('gives palette and help triggers real click handlers and restores focus on close', () => {
     const palette = read('src/components/CommandPalette.astro');
     const help = read('src/components/KeyboardShortcuts.astro');

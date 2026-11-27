@@ -2,7 +2,6 @@
 import { getCollection } from 'astro:content';
 
 import Breadcrumbs from '../components/Breadcrumbs.astro';
-import TagList from '../components/TagList.astro';
 import { siteConfig } from '../config/site';
 import { isPublishedProject, isVisibleEntry, sortByPublishedAt } from '../lib/content';
 import { collectStacks } from '../lib/stacks';
@@ -41,7 +40,6 @@ const stacks = collectStacks(projects, articles);
             {stack.projects.length > 0 && <span>{stack.projects.length} {copy.projectUnit}</span>}
             {stack.articles.length > 0 && <span>{stack.articles.length} {copy.articleUnit}</span>}
           </div>
-          <TagList tags={[stack.label]} />
         </li>
       ))}
     </ul>
@@ -78,7 +76,6 @@ const stacks = collectStacks(projects, articles);
     display: flex;
     flex-wrap: wrap;
     gap: 8px 14px;
-    margin-bottom: 14px;
     color: var(--muted);
     font-size: 0.8rem;
   }
