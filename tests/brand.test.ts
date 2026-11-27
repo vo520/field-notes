@@ -178,6 +178,15 @@ describe('personal brand configuration', () => {
       expect.soft(card).not.toContain('data-cosmic-card');
     });
 
+    it('keeps the desktop hero title break at natural word boundaries', () => {
+      const home = readText('src/styles/home.css');
+      const heroRule = home.match(/\.hero-studio h1 \{([^}]*)\}/)?.[1] ?? '';
+
+      // 820px 会把「业务」「运行」拆成两行；640px 实测断成「把复杂业务，/做成可运行/的产品。」
+      expect.soft(heroRule).toContain('max-width: 640px;');
+      expect.soft(heroRule).not.toContain('max-width: 820px;');
+    });
+
     it('caps the mobile hero title at the 44px design maximum', () => {
       const home = readText('src/styles/home.css');
       const mobileHeroRule = home.match(
