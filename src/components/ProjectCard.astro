@@ -23,6 +23,8 @@ interface Props {
   sourceVisibility?: 'public' | 'private' | undefined;
   repositories?: ProjectData['repositories'] | undefined;
   featured?: boolean | undefined;
+  /** 标题层级：项目目录里卡片是 H1 下的同级章节，用 h2；首页/详情关联区沿用 h3 */
+  headingLevel?: 2 | 3 | undefined;
   /** 关联复盘文章数；列表页传入，分类页/首页不传则不显示入口 */
   articleCount?: number | undefined;
   articleCountTemplate?: string | undefined;
@@ -43,6 +45,7 @@ const {
   sourceVisibility = 'public',
   repositories,
   featured = false,
+  headingLevel = 3,
   articleCount = 0,
   articleCountTemplate,
   seriesCta,
@@ -82,7 +85,9 @@ const showSeries = articleCount > 0 && Boolean(articleCountTemplate && seriesCta
       <span>{category}</span>
       <span>{statusLabels[status]}</span>
     </div>
-    <h3><a href={href}>{title}</a></h3>
+    {headingLevel === 2
+      ? <h2><a href={href}>{title}</a></h2>
+      : <h3><a href={href}>{title}</a></h3>}
     <p class="project-card__description">{description}</p>
     {highlights.length > 0 && (
       <div class="project-card__highlights">
@@ -188,13 +193,13 @@ const showSeries = articleCount > 0 && Boolean(articleCountTemplate && seriesCta
     line-height: 1.6;
   }
 
-  h3 {
+  :where(h2, h3) {
     margin: 18px 0 0;
     font-size: clamp(1.4rem, 2.2vw, 1.8rem);
     line-height: 1.2;
   }
 
-  h3 a {
+  :where(h2, h3) a {
     display: inline-flex;
     min-height: 44px;
     align-items: center;

@@ -16,12 +16,15 @@ interface Props {
   showFilters?: boolean;
   /** 项目 slug → 关联复盘文章数；由列表页按 getArticlesForProject 构建，分类页可不传 */
   articleCountByProject?: ReadonlyMap<string, number>;
+  /** 目录页 H1 之下直接列项目，标题用 h2；分类/首页嵌入时用 h3 */
+  headingLevel?: 2 | 3 | undefined;
 }
 
 const {
   projects,
   showFilters = true,
   articleCountByProject = new Map<string, number>(),
+  headingLevel = 3,
 } = Astro.props;
 const copy = siteConfig.projectsPage;
 const filters = copy.filters;
@@ -56,7 +59,7 @@ const total = projects.length;
 <section class="project-gallery-shell" aria-label={showFilters ? copy.filterAriaLabel : copy.listAriaLabel}>
   {showFilters && (
     <div class="project-filter-bar" data-project-filter-bar>
-      <div class="project-filter-row" role="group" aria-label={copy.filterGroupAriaLabel} tabindex="0">
+      <div class="project-filter-row" role="group" aria-label={copy.filterGroupAriaLabel} tabindex="0" data-filter-row>
         <span class="project-filter-row__label">{copy.allCategory}</span>
         {categories.map(({ key, label, count }) => (
           <button
@@ -71,7 +74,7 @@ const total = projects.length;
           </button>
         ))}
       </div>
-      <div class="project-filter-row" role="group" aria-label={filters.statusLabel} tabindex="0">
+      <div class="project-filter-row" role="group" aria-label={filters.statusLabel} tabindex="0" data-filter-row>
         <span class="project-filter-row__label">{filters.statusLabel}</span>
         {statuses.map(({ key, label, count }) => (
           <button
@@ -86,7 +89,7 @@ const total = projects.length;
           </button>
         ))}
       </div>
-      <div class="project-filter-row" role="group" aria-label={filters.techLabel} tabindex="0">
+      <div class="project-filter-row" role="group" aria-label={filters.techLabel} tabindex="0" data-filter-row>
         <span class="project-filter-row__label">{filters.techLabel}</span>
         {techs.map(({ key, label, count }) => (
           <button
@@ -137,6 +140,7 @@ const total = projects.length;
           sourceVisibility={project.data.sourceVisibility}
           repositories={project.data.repositories}
           featured={project.data.featured}
+          headingLevel={headingLevel}
           articleCount={articleCount}
           articleCountTemplate={filters.articleCountTemplate}
           seriesCta={filters.seriesCta}
@@ -243,6 +247,27 @@ const total = projects.length;
       active.category = available.has(initialFilter) ? initialFilter : ALL_PROJECT_CATEGORIES;
       applyFilter();
     }
+
+    // 筛选胶囊横滚时给左右边缘加渐隐，提示还有内容；滚到端点就收起，避免误导
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-filter-row]')];
+    const syncRowFade = (row: HTMLElement) => {
+      const max = row.scrollWidth - row.clientWidth;
+      row.style.setProperty('--fade-left', row.scrollLeft > 2 ? '24px' : '0px');
+      row.style.setProperty('--fade-right', max > 2 && row.scrollLeft < max - 2 ? '24px' : '0px');
+    };
+    const syncAll = () => rows.forEach(syncRowFade);
+    const rowHandlers = rows.map((row) => {
+      const handler = () => syncRowFade(row);
+      row.addEventListener('scroll', handler, { passive: true });
+      return { row, handler };
+    });
+    syncAll();
+    window.addEventListener('resize', syncAll, { passive: true });
+
+    return () => {
+      rowHandlers.forEach(({ row, handler }) => row.removeEventListener('scroll', handler));
+      window.removeEventListener('resize', syncAll);
+    };
   });
 </script>
 
@@ -252,6 +277,8 @@ const total = projects.length;
   }
 
   .project-filter-row {
+    --fade-left: 0px;
+    --fade-right: 0px;
     display: flex;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -261,6 +288,11 @@ const total = projects.length;
     margin-bottom: 10px;
     padding: 0 0 6px;
     scrollbar-width: thin;
+    /* 端点由脚本归零；未滚到端点时遮住半颗胶囊，明确「还能往这边滑」 */
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left),
+      #000 calc(100% - var(--fade-right)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left),
+      #000 calc(100% - var(--fade-right)), transparent 100%);
   }
 
   .project-filter-row__label {

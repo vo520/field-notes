@@ -602,6 +602,25 @@ describe('project publishing rules', () => {
       expect(gallery).toMatch(/\.project-filter-row button \{[^}]*min-height: 44px;/);
       // 每行可横向溢出，键盘用户需要容器本身可聚焦才能用方向键滚动
       expect(gallery.match(/class="project-filter-row"[^>]*tabindex="0"/g)).toHaveLength(3);
+      // 横滚需要「还有更多」提示：边缘渐隐随滚动位置同步，到端点归零
+      expect(gallery.match(/data-filter-row>/g)).toHaveLength(3);
+      expect(gallery).toContain('--fade-right');
+      expect(gallery).toContain("row.addEventListener('scroll', handler, { passive: true })");
+      expect(gallery).toContain("window.removeEventListener('resize', syncAll)");
+    });
+
+    it('keeps project card titles in the same heading level as their page section', () => {
+      const card = readFileSync('src/components/ProjectCard.astro', 'utf8');
+      const gallery = readFileSync('src/components/ProjectGallery.astro', 'utf8');
+      const directory = readFileSync('src/pages/projects/index.astro', 'utf8');
+      const category = readFileSync('src/pages/projects/categories/[category].astro', 'utf8');
+
+      // 目录/分类页是 H1 下直接列项目，卡片必须是 h2；其它嵌入位置保持 h3
+      expect(card).toContain('headingLevel?: 2 | 3 | undefined;');
+      expect(card).toContain('headingLevel === 2');
+      expect(gallery).toContain('headingLevel={headingLevel}');
+      expect(directory).toContain('headingLevel={2}');
+      expect(category).toContain('headingLevel={2}');
     });
 
     it('uses the shared tag slug for tech filters so C++ and Node.js stay clickable', () => {

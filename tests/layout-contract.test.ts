@@ -580,6 +580,10 @@ describe('light monochrome layout', () => {
     // 「从头开始」后不再回写阅读位置
     expect(reading).toContain('resumeDismissed');
     expect(reading).toContain('if (!resumeDismissed)');
+    // 恢复条不能一路遮到文末：用户自己滚出 120px 就收起，且不把加载时的自动恢复算作用户滚动
+    expect(reading).toContain('resumeAnchorY');
+    expect(reading).toMatch(/Math\.abs\(y - resumeAnchorY\) > 120\);?/);
+    expect(reading).toContain("window.removeEventListener('scroll', hideResumeOnScroll)");
   });
 
   it('ships the seo, offline and shared-element batch safely', () => {

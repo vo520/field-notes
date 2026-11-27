@@ -94,6 +94,19 @@ const resumeCopy = siteConfig.ui.readingResume;
     // 用户点了「从头开始」就不再回写位置：随后的滚动落盘与 swap 前落盘都跳过
     let resumeDismissed = false;
 
+    // 恢复条只在「还没开始读」时提示；用户一旦自己滚走，继续悬在底部就是遮挡。
+    // 基准取第一次滚动后的位置，避开浏览器/路由器在加载末段自动恢复的滚动。
+    let resumeAnchorY: number | null = null;
+    const hideResumeOnScroll = () => {
+      const y = root.scrollTop || body.scrollTop;
+      if (resumeAnchorY === null) {
+        resumeAnchorY = y;
+        return;
+      }
+      if (resumeBar && !resumeBar.hidden && Math.abs(y - resumeAnchorY) > 120) resumeBar.hidden = true;
+    };
+    window.addEventListener('scroll', hideResumeOnScroll, { passive: true });
+
     if (savedRatio >= RESUME_MIN && savedRatio <= RESUME_MAX && resumeBar && resumeMessage) {
       resumeMessage.textContent = resumeCopy.messageTemplate
         .replace('{percent}', String(Math.round(savedRatio * 100)));
@@ -145,6 +158,7 @@ const resumeCopy = siteConfig.ui.readingResume;
     return () => {
       stopFrames();
       window.removeEventListener('scroll', saveOnIdle);
+      window.removeEventListener('scroll', hideResumeOnScroll);
       window.clearTimeout(saveTimer);
       // 离开页面前把最后位置写进去；cleanup 在 swap 前执行，此刻 DOM 还在
       if (!resumeDismissed) {
