@@ -21,7 +21,8 @@
     "filterLabel": "按类型筛选",
     "historyTitle": "最近搜索",
     "clearHistory": "清空",
-    "resultLabel": "搜索结果"
+    "resultLabel": "搜索结果",
+    "filteredEmptyTemplate": "“{query}” 在当前类型下没有结果，全部内容共 {count} 条。"
   },
   "bookmarks": {
     "title": "稍后读",

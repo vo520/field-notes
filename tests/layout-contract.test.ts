@@ -299,6 +299,16 @@ describe('light monochrome layout', () => {
     expect(search).toContain('resultStatus(renderResults(data), query)');
     expect(search).toContain('resultStatus(renderResults(currentItems), input?.value.trim() ?? \'\')');
     expect(search).not.toContain("copy('msgResult').replace('{count}', String(matches.length))");
+
+    // 筛选把有结果的查询过滤成 0 条时，空态文案要区分于「完全无结果」
+    expect(search).toContain('filteredEmpty = activeType !== \'all\' && items.length > 0 && matched.length === 0;');
+    expect(search).toContain("copy('msgFilteredEmpty')");
+    const discovery = read('src/data/discovery.json');
+    expect(discovery).toContain('"filteredEmptyTemplate"');
+    const schema = read('src/lib/site-schema.ts');
+    expect(schema).toContain("filteredEmptyTemplate: template('{query}', '{count}')");
+    const cms = read('public/admin/config.yml');
+    expect(cms).toContain('name: filteredEmptyTemplate');
   });
 
   it('wires the new interaction batch end to end', () => {

@@ -11,6 +11,7 @@ const copy = siteConfig.search;
   data-msg-searching={copy.searching}
   data-msg-result={copy.resultTemplate}
   data-msg-empty={copy.emptyTemplate}
+  data-msg-filtered-empty={copy.filteredEmptyTemplate}
   data-msg-error={copy.error}
   data-type-project={copy.typeProject}
   data-type-article={copy.typeArticle}
@@ -172,20 +173,29 @@ const copy = siteConfig.search;
       window.history.replaceState(null, '', url);
     };
 
-    const resultStatus = (count: number, query: string) => setStatus(
-      count > 0
-        ? copy('msgResult').replace('{count}', String(count))
-        : copy('msgEmpty').replace('{query}', query),
-    );
+    // 类型筛选把有结果的查询过滤成 0 条时，空态文案要与「完全无结果」区分开
+    let filteredEmpty = false;
+    let totalBeforeFilter = 0;
+    const resultStatus = (count: number, query: string) => {
+      if (count > 0) setStatus(copy('msgResult').replace('{count}', String(count)));
+      else if (filteredEmpty) {
+        setStatus(
+          copy('msgFilteredEmpty')
+            .replace('{query}', query)
+            .replace('{count}', String(totalBeforeFilter)),
+        );
+      } else setStatus(copy('msgEmpty').replace('{query}', query));
+    };
 
     const renderResults = (items: SearchResult[]): number => {
       if (!results) return 0;
       currentItems = items;
       results.replaceChildren();
       // 候选池可能混有项目/页面，先按类型筛再截断，避免「前 20 条没有文章」时误报 0 条
-      const visible = items
-        .filter((item) => activeType === 'all' || itemType(item) === activeType)
-        .slice(0, 20);
+      const matched = items.filter((item) => activeType === 'all' || itemType(item) === activeType);
+      filteredEmpty = activeType !== 'all' && items.length > 0 && matched.length === 0;
+      totalBeforeFilter = items.length;
+      const visible = matched.slice(0, 20);
       visible
         .forEach((item, index) => {
           const entry = document.createElement('li');

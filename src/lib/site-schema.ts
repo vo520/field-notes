@@ -378,6 +378,8 @@ export const siteSchema = z.object({
     searching: text,
     resultTemplate: template('{count}'),
     emptyTemplate: template('{query}'),
+    // 类型筛选把有结果的查询过滤成 0 条时的区分文案
+    filteredEmptyTemplate: template('{query}', '{count}'),
     error: text,
     noscript: text,
     typeProject: text,
