@@ -14,6 +14,8 @@ interface Props {
   featured?: boolean;
   /** View Transition 共享元素名：列表卡片 → 详情标题的同名动画；同名元素在一页内必须唯一 */
   transitionName?: string | undefined;
+  /** 卡片标题层级：默认 h3（列表页有 h2 承接）；标签页 H1 后直接跟卡片时传 2 避免跳级 */
+  headingLevel?: 2 | 3;
 }
 
 const {
@@ -26,6 +28,7 @@ const {
   tags = [],
   featured = false,
   transitionName,
+  headingLevel = 3,
 } = Astro.props;
 const label = type === 'project' ? 'PROJECT' : 'ARTICLE';
 const date = formatCompactDate(publishedAt);
@@ -53,7 +56,11 @@ const copy = siteConfig.ui.contentCard;
     <time datetime={publishedAt.toISOString()}>{date}</time>
   </div>
   <div class="card-main">
-    <h3 {...(transitionName ? { 'transition:name': transitionName } : {})}>{title}</h3>
+    {headingLevel === 2 ? (
+      <h2 {...(transitionName ? { 'transition:name': transitionName } : {})}>{title}</h2>
+    ) : (
+      <h3 {...(transitionName ? { 'transition:name': transitionName } : {})}>{title}</h3>
+    )}
     <p>{description}</p>
   </div>
   <div class="card-footer">
@@ -226,7 +233,7 @@ const copy = siteConfig.ui.contentCard;
     margin-block: 44px 36px;
   }
 
-  h3 {
+  :where(h2, h3) {
     margin: 0;
     font-size: clamp(1.35rem, 2.4vw, 1.7rem);
     line-height: 1.22;

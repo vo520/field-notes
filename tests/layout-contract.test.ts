@@ -873,6 +873,13 @@ describe('light monochrome layout', () => {
     // 静态标签层压在整卡链接上会形成点击死区；播报改为卡片自带
     expect(card).not.toContain('.content-card :global(.tag-list)');
     expect(card).toContain('data-bookmark-announcer');
+
+    // 卡片标题层级可配：标签页 H1 后直接跟卡片，默认 h3 会跳级
+    expect(card).toContain('headingLevel?: 2 | 3;');
+    expect(card).toContain('headingLevel = 3');
+    expect(card).toContain(':where(h2, h3)');
+    const tagPage = read('src/pages/tags/[tag].astro');
+    expect(tagPage).toContain('headingLevel={2}');
   });
 
   it('keeps dialogs, touch targets and reduced motion consistent across the site', () => {
