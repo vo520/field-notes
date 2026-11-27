@@ -971,6 +971,19 @@ describe('light monochrome layout', () => {
     expect(scrollGallery).toContain('class="scroll-gallery__keyboard"');
     expect(scrollGallery).toContain('.scroll-gallery__keyboard:focus-within');
     expect(commandPalette).toContain('.command-dialog input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }');
+    // 命令面板要有可见关闭入口；列表不占 Tab 位，输入框与关闭按钮形成完整焦点循环
+    expect(commandPalette).toContain('data-command-close');
+    expect(commandPalette).toContain('role="listbox" aria-label={copy.title} tabindex="-1"');
+    expect(commandPalette).toContain('const onCloseClick = () => dialog.close();');
+    // 关闭按钮用 absolute 定位时，dialog 自身必须保持模态 fixed 居中，否则打开会把页面滚到顶部
+    expect(commandPalette).toMatch(/\.command-dialog \{\s*\/\*[\s\S]*?\*\/\s*position: fixed;\s*inset: 0;/);
+    expect(commandPalette).toContain('const onDialogKeydown = (event: KeyboardEvent) => {');
+    expect(commandPalette).toContain("dialog.removeEventListener('keydown', onDialogKeydown)");
+    // 索引异步重绘时不能 scrollIntoView：它会把整个 document 滚走，只剩列表自己滚
+    expect(commandPalette).not.toMatch(/\.scrollIntoView\(/);
+    expect(commandPalette).toContain('list.scrollTop += nodeRect.bottom - listRect.bottom + 8;');
+    // skip link 的锚点必须可聚焦，否则 Chrome 只滚到 main、焦点仍留在 body
+    expect(read('src/layouts/BaseLayout.astro')).toContain('<main id="main-content" class="site-main" tabindex="-1">');
     // 标签数与标签页同口径归一化
     expect(heatmap).toContain('(article.data.tags ?? []).map(toTagSlug)');
     // 触屏章节折叠头补齐 44px 命中区

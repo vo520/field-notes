@@ -146,7 +146,7 @@ const structuredData = {
     {readingProgress && <ReadingProgress minutes={readingMinutes} />}
     <a class="skip-link" href="#main-content">{siteConfig.ui.skipLink}</a>
     <Header />
-    <main id="main-content" class="site-main">
+    <main id="main-content" class="site-main" tabindex="-1">
       <slot />
     </main>
     <Footer />

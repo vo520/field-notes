@@ -30,7 +30,9 @@ const copy = siteConfig.ui.commandPalette;
     aria-controls="command-list"
     aria-expanded="false"
   />
-  <ol class="command-list" id="command-list" role="listbox" aria-label={copy.title} data-command-list></ol>
+  <button type="button" class="command-close" data-command-close aria-label={copy.close} title={copy.close}>×</button>
+  {/* 结果项通过输入框的 aria-activedescendant 操作；列表本身不该成为第二个 Tab 停靠点 */}
+  <ol class="command-list" id="command-list" role="listbox" aria-label={copy.title} tabindex="-1" data-command-list></ol>
   <p class="command-empty" data-command-empty hidden>{copy.noResults}</p>
 </dialog>
 
@@ -110,7 +112,14 @@ const copy = siteConfig.ui.commandPalette;
       // aria-activedescendant 必须挂在 combobox（输入框）上，焦点在输入框时读屏才会播报当前项
       if (index >= 0 && itemNodes[index]) input.setAttribute('aria-activedescendant', itemNodes[index].id);
       else input.removeAttribute('aria-activedescendant');
-      itemNodes[index]?.scrollIntoView({ block: 'nearest' });
+      // 只滚结果列表本身：scrollIntoView 会连带滚动 document，面板在索引异步到位后
+      // 重绘时把整页滚走。用相对列表的边界计算，保持滚动位置不变。
+      const node = itemNodes[index];
+      if (!node) return;
+      const nodeRect = node.getBoundingClientRect();
+      const listRect = list.getBoundingClientRect();
+      if (nodeRect.top < listRect.top) list.scrollTop -= listRect.top - nodeRect.top + 8;
+      else if (nodeRect.bottom > listRect.bottom) list.scrollTop += nodeRect.bottom - listRect.bottom + 8;
     };
 
     // 打开前记录触发来源（键盘快捷键时是当时的焦点元素，点击时是触发按钮），
@@ -211,9 +220,28 @@ const copy = siteConfig.ui.commandPalette;
     };
 
     const triggerButton = document.querySelector('[data-command-open]');
+    const closeButton = dialog.querySelector<HTMLButtonElement>('[data-command-close]');
+    const onCloseClick = () => dialog.close();
     triggerButton?.addEventListener('click', openPalette);
+    closeButton?.addEventListener('click', onCloseClick);
     dialog.querySelector('[data-command-input]')?.addEventListener('input', render);
     input.addEventListener('keydown', onInputKeydown);
+    // 原生 dialog 在只有两个焦点项时仍会让 Tab 落到 body；显式闭环，键盘焦点始终留在面板内
+    const onDialogKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog.open || !closeButton) return;
+      const active = document.activeElement;
+      if (active !== input && active !== closeButton) {
+        event.preventDefault();
+        input.focus();
+      } else if (event.shiftKey && active === input) {
+        event.preventDefault();
+        closeButton.focus();
+      } else if (!event.shiftKey && active === closeButton) {
+        event.preventDefault();
+        input.focus();
+      }
+    };
+    dialog.addEventListener('keydown', onDialogKeydown);
     dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
     // 关闭后归还焦点到打开前的元素（若它还在页面上），并把 combobox 状态复位
     dialog.addEventListener('close', () => {
@@ -225,6 +253,8 @@ const copy = siteConfig.ui.commandPalette;
 
     return () => {
       triggerButton?.removeEventListener('click', openPalette);
+      closeButton?.removeEventListener('click', onCloseClick);
+      dialog.removeEventListener('keydown', onDialogKeydown);
       document.removeEventListener('keydown', onGlobalKeydown);
     };
   });
@@ -261,6 +291,11 @@ const copy = siteConfig.ui.commandPalette;
   }
 
   .command-dialog {
+    /* 必须保留模态 dialog 的 fixed 居中定位；改成 relative 会让浏览器打开时滚到文档顶部 */
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
     width: min(560px, calc(100vw - 32px));
     padding: 0;
     border: 1px solid var(--border);
@@ -277,10 +312,33 @@ const copy = siteConfig.ui.commandPalette;
     scrollbar-gutter: stable;
   }
 
+  /* 显式关闭入口：既给鼠标用户退路，也让输入框与按钮形成完整的 Tab 循环，焦点不落到 body */
+  .command-close {
+    position: absolute;
+    z-index: 1;
+    top: 4px;
+    right: 8px;
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    color: var(--muted);
+    background: transparent;
+    font-size: 1.3rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .command-close:hover { color: var(--ink-strong); background: var(--surface-soft); }
+  .command-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+
   .command-dialog input {
     width: 100%;
     height: 52px;
-    padding: 0 20px;
+    padding: 0 60px 0 20px;
     border: 0;
     border-bottom: 1px solid var(--border);
     color: var(--ink);
