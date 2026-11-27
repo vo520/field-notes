@@ -70,7 +70,14 @@ const isActive = (href: string) => href === '/' ? currentPath === '/' : currentP
         // 读阶段取滚动位置，写阶段才切换 class
         let currentY = window.scrollY;
         let shouldTuck = false;
-        removeScroll = onScrollFrame({
+        // 焦点进入被 transform 移出视口的头部时，Tab 会落在看不见的位置；
+        // 仅靠 scroll 帧判断不够——键盘 Tab 本身不产生滚动事件，必须即时展开。
+        const onFocusIn = () => {
+          shouldTuck = false;
+          header.classList.remove('is-tucked');
+        };
+        header.addEventListener('focusin', onFocusIn);
+        const stopFrames = onScrollFrame({
           read: () => {
             currentY = window.scrollY;
             // 键盘焦点进入头部时必须展开：is-tucked 用 transform 把整条头部移出视口，
@@ -87,6 +94,10 @@ const isActive = (href: string) => href === '/' ? currentPath === '/' : currentP
             header.classList.toggle('is-tucked', shouldTuck);
           },
         });
+        removeScroll = () => {
+          stopFrames();
+          header.removeEventListener('focusin', onFocusIn);
+        };
       }
     }
 

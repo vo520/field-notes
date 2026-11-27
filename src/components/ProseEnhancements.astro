@@ -68,6 +68,17 @@ const highlight = siteConfig.ui.searchHighlight;
     } catch { /* 非法 href 交给浏览器自行处理 */ }
   });
 
+  // —— 宽表格键盘可达：正文表格用 overflow-x 横滑，只有真正溢出时才补 tab 入口 ——
+  const tables = [...document.querySelectorAll<HTMLTableElement>('.prose table')];
+  const syncTableFocus = () => {
+    for (const table of tables) {
+      if (table.scrollWidth > table.clientWidth + 2) table.tabIndex = 0;
+      else table.removeAttribute('tabindex');
+    }
+  };
+  syncTableFocus();
+  window.addEventListener('resize', syncTableFocus, { passive: true });
+
   // —— 内嵌目录锚点：与侧栏 TOC 一致，点击先停惯性滚轮，否则衰减中的惯性帧会把锚点跳转拉回 ——
   document.querySelectorAll<HTMLAnchorElement>('.inline-toc a[href^="#"]').forEach((link) => {
     link.addEventListener('click', () => smoothScroll.halt());
@@ -308,7 +319,10 @@ const highlight = siteConfig.ui.searchHighlight;
     block.style.paddingTop = `${Math.ceil(basePadding + button.getBoundingClientRect().height)}px`;
   });
   // 监听器都绑在被 swap 替换的按钮节点上，无需显式解绑；播报定时器是全局的，swap 时要清掉
-  return () => window.clearTimeout(announceTimer);
+  return () => {
+    window.clearTimeout(announceTimer);
+    window.removeEventListener('resize', syncTableFocus);
+  };
   });
 </script>
 
@@ -411,8 +425,8 @@ const highlight = siteConfig.ui.searchHighlight;
     position: fixed;
     z-index: 40;
     left: 50%;
-    /* 抬高一层：bottom: 24px 居中位置留给阅读恢复条，两者同屏时不再叠压 */
-    bottom: 84px;
+    /* 抬高一层：bottom: 24px 留给阅读恢复条；安全区底部也要同步抬高，避免刘海横屏叠压 */
+    bottom: calc(84px + var(--sab, 0px));
     display: flex;
     max-width: calc(100vw - 32px);
     flex-wrap: wrap;

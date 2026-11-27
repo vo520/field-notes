@@ -330,6 +330,9 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('is-collapsed');
     expect(prose).toContain('mark.search-hit');
     expect(prose).toContain('navigator.share');
+    // 宽表格只在真正溢出时补 tabindex，避免非宽表多一个无效 Tab 停靠点
+    expect(prose).toContain("querySelectorAll<HTMLTableElement>('.prose table')");
+    expect(prose).toContain('table.scrollWidth > table.clientWidth + 2');
     expect(search).toContain("sessionStorage.setItem('search-highlight'");
 
     // g 前缀序列
@@ -338,6 +341,7 @@ describe('light monochrome layout', () => {
     // 站点统计与年度对比
     expect(heatmap).toContain('writing-heatmap__stats');
     expect(heatmap).toContain('writing-heatmap__years');
+    expect(heatmap).toContain('class="writing-heatmap__scroll" role="region" aria-label={copy.title} tabindex="0"');
 
     // prefetch 悬停预取
     const config = read('astro.config.mjs');
@@ -569,8 +573,8 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('smoothScroll.halt()');
     const layout = read('src/layouts/ArticleLayout.astro');
     expect(layout).toContain('<details class="inline-toc" data-pagefind-ignore>');
-    // 搜索高亮条与阅读恢复条不能共用 bottom: 24px 居中位置
-    expect(prose).toMatch(/\.search-hit-bar\s*\{[^}]*bottom:\s*84px/s);
+    // 搜索高亮条与阅读恢复条不能共用 bottom: 24px 居中位置；安全区底部同步抬高
+    expect(prose).toMatch(/\.search-hit-bar\s*\{[^}]*bottom:\s*calc\(84px \+ var\(--sab, 0px\)\)/s);
     // 「从头开始」后不再回写阅读位置
     expect(reading).toContain('resumeDismissed');
     expect(reading).toContain('if (!resumeDismissed)');
@@ -704,6 +708,8 @@ describe('light monochrome layout', () => {
     expect(globalStyles).toContain('text-wrap: balance;');
     expect(globalStyles).toContain('overflow-wrap: anywhere;');
     expect(globalStyles).toContain('width: min(calc(100% - 48px), var(--content));');
+    // 命令/帮助已移进头部，搜索命中条出现时不能再把它们整块隐藏
+    expect(globalStyles).not.toContain('html:has(.search-hit-bar:not([hidden])) .shortcuts-trigger');
     expect(header).toContain('min-height: 44px;');
   });
 
@@ -715,6 +721,9 @@ describe('light monochrome layout', () => {
     expect(header).toContain('border-radius: var(--radius-sm);');
     expect(header).toContain('background: var(--header-glass);');
     expect(header).toContain('backdrop-filter: blur(18px) saturate(140%);');
+    // 头部收起时 Tab 进入其中必须即时展开，不能只依赖下一次滚动帧
+    expect(header).toContain("header.addEventListener('focusin', onFocusIn)");
+    expect(header).toContain("header.removeEventListener('focusin', onFocusIn)");
   });
 
   it('lays the home hero out as a gray studio block with a stats column', () => {

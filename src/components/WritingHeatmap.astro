@@ -89,7 +89,7 @@ const monthLabels = days
   ) : (
     <p class="writing-heatmap__empty">{copy.empty}</p>
   )}
-  <div class="writing-heatmap__scroll">
+  <div class="writing-heatmap__scroll" role="region" aria-label={copy.title} tabindex="0">
     <div class="writing-heatmap__months" aria-hidden="true">
       {monthLabels.map((entry) => (
         <span style={`--month-col: ${entry.col}`}>{entry.month + 1}月</span>

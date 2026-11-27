@@ -600,6 +600,8 @@ describe('project publishing rules', () => {
 
       // 新版筛选条拆成 category/status/tech 三行，共用 .project-filter-row 的 44px 命中区
       expect(gallery).toMatch(/\.project-filter-row button \{[^}]*min-height: 44px;/);
+      // 每行可横向溢出，键盘用户需要容器本身可聚焦才能用方向键滚动
+      expect(gallery.match(/class="project-filter-row"[^>]*tabindex="0"/g)).toHaveLength(3);
     });
 
     it('renders every project image at the real 1440 by 900 ratio without cropping', () => {

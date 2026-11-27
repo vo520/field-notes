@@ -56,7 +56,7 @@ const total = projects.length;
 <section class="project-gallery-shell" aria-label={showFilters ? copy.filterAriaLabel : copy.listAriaLabel}>
   {showFilters && (
     <div class="project-filter-bar" data-project-filter-bar>
-      <div class="project-filter-row" role="group" aria-label={copy.filterGroupAriaLabel}>
+      <div class="project-filter-row" role="group" aria-label={copy.filterGroupAriaLabel} tabindex="0">
         <span class="project-filter-row__label">{copy.allCategory}</span>
         {categories.map(({ key, label, count }) => (
           <button
@@ -71,7 +71,7 @@ const total = projects.length;
           </button>
         ))}
       </div>
-      <div class="project-filter-row" role="group" aria-label={filters.statusLabel}>
+      <div class="project-filter-row" role="group" aria-label={filters.statusLabel} tabindex="0">
         <span class="project-filter-row__label">{filters.statusLabel}</span>
         {statuses.map(({ key, label, count }) => (
           <button
@@ -86,7 +86,7 @@ const total = projects.length;
           </button>
         ))}
       </div>
-      <div class="project-filter-row" role="group" aria-label={filters.techLabel}>
+      <div class="project-filter-row" role="group" aria-label={filters.techLabel} tabindex="0">
         <span class="project-filter-row__label">{filters.techLabel}</span>
         {techs.map(({ key, label, count }) => (
           <button
