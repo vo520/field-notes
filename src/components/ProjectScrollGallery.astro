@@ -40,6 +40,15 @@ const enabled = projects.length > 1;
           </div>
         </article>
       ))}
+      {/* 钉屏只让当前面板可见，其余链接会被 visibility:hidden 移出 Tab 顺序；
+          补充一份视觉隐藏、聚焦时显形的等价入口，键盘用户无需滚动即可直达任意项目 */}
+      <nav class="scroll-gallery__keyboard" aria-label={siteConfig.home.projectsSection.title}>
+        <ul>
+          {projects.map((project) => (
+            <li><a href={`/projects/${project.id}/`}>{project.title}</a></li>
+          ))}
+        </ul>
+      </nav>
       <div class="scroll-gallery__dots" data-gallery-dots aria-hidden="true">
         {projects.map((_, index) => <span data-gallery-dot class:list={{ active: index === 0 }}></span>)}
       </div>
@@ -166,6 +175,48 @@ const enabled = projects.length > 1;
     color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 4px;
+  }
+
+  /* 视觉隐藏但保留在 Tab 顺序中；聚焦时显形，避免键盘焦点落在看不见的链接上 */
+  .scroll-gallery__keyboard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .scroll-gallery__keyboard:focus-within {
+    position: fixed;
+    z-index: 60;
+    top: 12px;
+    left: 12px;
+    width: auto;
+    height: auto;
+    padding: 12px 16px;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-float, 0 10px 30px rgba(0, 0, 0, 0.18));
+  }
+
+  .scroll-gallery__keyboard ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .scroll-gallery__keyboard a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--ink-strong);
   }
 
   .scroll-gallery__dots,

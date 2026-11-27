@@ -270,22 +270,27 @@ const highlight = siteConfig.ui.searchHighlight;
     button.type = 'button';
     button.className = 'copy-code';
     button.dataset.copyCode = '';
-    button.textContent = labels.copy;
     button.setAttribute('aria-label', labels.aria);
+    // 与复制链接按钮同款：可见文案变化时同步可访问名，读屏用户才能感知成功/失败
+    const setCodeLabel = (text: string) => {
+      button.textContent = text;
+      button.setAttribute('aria-label', text);
+    };
+    setCodeLabel(labels.copy);
     let resetTimer = 0;
     button.addEventListener('click', async () => {
       // 每次点击先撤销上一次的复位定时器，避免旧定时器覆盖最新结果
       window.clearTimeout(resetTimer);
       try {
         await navigator.clipboard.writeText(code.textContent ?? '');
-        button.textContent = labels.copied;
+        setCodeLabel(labels.copied);
         announce(labels.announceCopied);
-        resetTimer = window.setTimeout(() => { button.textContent = labels.copy; }, 1600);
+        resetTimer = window.setTimeout(() => { setCodeLabel(labels.copy); }, 1600);
       } catch {
-        button.textContent = labels.failed;
+        setCodeLabel(labels.failed);
         announce(labels.announceFailed);
         // 失败提示同样要复位，否则按钮会一直停在「复制失败」
-        resetTimer = window.setTimeout(() => { button.textContent = labels.copy; }, 1600);
+        resetTimer = window.setTimeout(() => { setCodeLabel(labels.copy); }, 1600);
       }
     });
     block.append(button);

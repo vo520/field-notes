@@ -58,6 +58,8 @@ const year = new Date().getFullYear();
       let retryWake: (() => void) | undefined;
       let disposed = false;
       let retrying = false;
+      // 成功路径同样要防连点：loadSiteIndex 只合并请求，不合并导航，双击会连续 swap 两次
+      let busy = false;
       // 延迟可被 cleanup 唤醒：View Transitions swap 时不留下悬挂的 async 流程
       const waitBeforeRetry = () => new Promise<void>((resolve) => {
         retryWake = resolve;
@@ -79,36 +81,41 @@ const year = new Date().getFullYear();
         }, 0);
       };
       const onClick = async () => {
-        if (retrying || disposed) return;
-        // 漫游目标从 /site-index.json 按需拉取（sessionStorage 缓存），
-        // 不再把上百条路径内联进每个页面的 HTML
-        let index = await loadSiteIndex();
-        if (!index && !disposed) {
-          // 首次失败（含超时）给反馈并自动重试一次；加载器不缓存失败，重试会真正重新请求
-          retrying = true;
-          setFeedback(true);
-          await waitBeforeRetry();
+        if (busy || retrying || disposed) return;
+        busy = true;
+        try {
+          // 漫游目标从 /site-index.json 按需拉取（sessionStorage 缓存），
+          // 不再把上百条路径内联进每个页面的 HTML
+          let index = await loadSiteIndex();
+          if (!index && !disposed) {
+            // 首次失败（含超时）给反馈并自动重试一次；加载器不缓存失败，重试会真正重新请求
+            retrying = true;
+            setFeedback(true);
+            await waitBeforeRetry();
+            if (disposed) return;
+            index = await loadSiteIndex();
+            retrying = false;
+          }
           if (disposed) return;
-          index = await loadSiteIndex();
-          retrying = false;
+          const links = index?.randomTargets ?? [];
+          if (links.length === 0) {
+            // 重试仍失败：保持反馈文案一段时间再恢复，按钮不做无声无息的死点击
+            setFeedback(true);
+            window.clearTimeout(feedbackTimer);
+            feedbackTimer = window.setTimeout(() => { setFeedback(false); }, 1600);
+            return;
+          }
+          setFeedback(false);
+          // 排除当前页，避免点了「随便看看」原地不动
+          const current = window.location.pathname;
+          const candidates = links.length > 1 ? links.filter((link) => link !== current) : links;
+          // 站内随机跳转走 ClientRouter swap，保留过渡；整页 location.href 会白刷新
+          const target = candidates[Math.floor(Math.random() * candidates.length)] ?? links[0];
+          if (typeof target === 'string' && target.startsWith('/')) navigate(target);
+          else if (typeof target === 'string') window.location.href = target;
+        } finally {
+          busy = false;
         }
-        if (disposed) return;
-        const links = index?.randomTargets ?? [];
-        if (links.length === 0) {
-          // 重试仍失败：保持反馈文案一段时间再恢复，按钮不做无声无息的死点击
-          setFeedback(true);
-          window.clearTimeout(feedbackTimer);
-          feedbackTimer = window.setTimeout(() => { setFeedback(false); }, 1600);
-          return;
-        }
-        setFeedback(false);
-        // 排除当前页，避免点了「随便看看」原地不动
-        const current = window.location.pathname;
-        const candidates = links.length > 1 ? links.filter((link) => link !== current) : links;
-        // 站内随机跳转走 ClientRouter swap，保留过渡；整页 location.href 会白刷新
-        const target = candidates[Math.floor(Math.random() * candidates.length)] ?? links[0];
-        if (typeof target === 'string' && target.startsWith('/')) navigate(target);
-        else if (typeof target === 'string') window.location.href = target;
       };
       button.addEventListener('click', onClick);
       cleanups.push(() => {

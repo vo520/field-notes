@@ -421,6 +421,16 @@ img {
     color: #1a1a1a;
   }
 
+  /* 屏幕上的宽表是 block + overflow-x:auto（键盘可达），但纸宽固定会裁掉右侧列 */
+  /* Astro 组件 scoped 样式带 [data-astro-cid]，特异性高于普通类选择器，打印覆盖需 !important */
+  body .prose table {
+    display: table !important;
+    width: 100%;
+    overflow: visible !important;
+  }
+  body .prose th,
+  body .prose td { overflow-wrap: anywhere; }
+
   /* 只隐藏站点级页头页脚：正文里的 <header>（文章/项目标题区、简历章节标题）
      同样是 header 元素，用元素选择器会把正文标题一并打没 */
   .site-header,

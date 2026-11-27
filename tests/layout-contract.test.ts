@@ -912,11 +912,19 @@ describe('light monochrome layout', () => {
     expect(footer).toContain('data-random-announcer role="status" aria-live="polite"');
     expect(footer).toContain('failed ? siteConfig.ui.random.unavailable : originalLabel');
     expect(footer).toContain("announcer.textContent = '';");
+    // 随机漫游成功路径也要防连点，否则双击会连续触发两次 ClientRouter swap
+    expect(footer).toContain('let busy = false;');
+    expect(footer).toContain('if (busy || retrying || disposed) return;');
+    expect(footer).toContain('busy = false;');
     // 分享按钮的可见文案与可访问名共用 setLabel，避免「分享 / 复制本页链接」互相矛盾
     expect(prose).toContain('const setLabel = (text: string | null) => {');
     expect(prose).toContain('setLabel(shareLabels.shareLabel)');
     expect(prose).toContain('setLabel(shareLabels.copied)');
     expect(prose).toContain('setLabel(labelFor())');
+    // 代码块复制按钮同样要让可访问名跟随「已复制/复制失败」变化
+    expect(prose).toContain('const setCodeLabel = (text: string) => {');
+    expect(prose).toContain('setCodeLabel(labels.copied)');
+    expect(prose).toContain('setCodeLabel(labels.failed)');
     expect(prose).toContain("announcer.textContent = '';");
     // navigator.share 在部分桌面 Chrome 会挂起不返回，必须超时回退剪贴板，否则点了永久没反馈
     expect(prose).toContain("window.setTimeout(() => resolve('unavailable'), 2500)");
@@ -944,11 +952,20 @@ describe('light monochrome layout', () => {
     const printBlock = globalCss.slice(globalCss.indexOf('@media print'));
     expect(printBlock).toContain(":root[data-theme='dark']");
     expect(printBlock).toContain('--ink: #1a1a1a');
+    // 屏幕上的宽表用 block + overflow-x:auto，打印时必须恢复 table 否则右侧列被裁掉
+    expect(printBlock).toContain('body .prose table {');
+    expect(printBlock).toContain('display: table !important;');
+    expect(printBlock).toContain('overflow: visible !important;');
+    // 后台外链与全站统一 rel 口径
+    expect(read('src/pages/admin/review.astro')).not.toContain('rel="noreferrer"');
     // 能力区编号按实际渲染区块递增，避免 metrics 缺失时出现 01/02/04
     expect(capabilities).toContain('const sectionNumber = () => String(++sectionIndex).padStart(2, \'0\');');
     expect(capabilities).not.toContain('<span>04</span>');
     // 打印时复位 JS 推近动画，命令面板键盘焦点保留可见环
     expect(scrollGallery).toContain('transform: none !important;');
+    // 钉屏只显示当前面板，键盘用户需要一份聚焦时显形的等价项目入口
+    expect(scrollGallery).toContain('class="scroll-gallery__keyboard"');
+    expect(scrollGallery).toContain('.scroll-gallery__keyboard:focus-within');
     expect(commandPalette).toContain('.command-dialog input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }');
     // 标签数与标签页同口径归一化
     expect(heatmap).toContain('(article.data.tags ?? []).map(toTagSlug)');

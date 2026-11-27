@@ -27,6 +27,9 @@ describe('project screenshot gallery', () => {
       expect(gallery).toContain('aria-label={copy.closeAriaLabel}');
       expect(gallery).toContain('<noscript>');
       expect(gallery).toContain('min-height: 44px;');
+      // 弹窗支持触屏左右滑动切换，与桌面滚轮共用同一套手动切换入口
+      expect(gallery).toContain("dialog.addEventListener('touchstart'");
+      expect(gallery).toContain("dialog.addEventListener('touchend'");
       expect(gallery).toContain('@media (prefers-reduced-motion: reduce)');
       expect(layout).toContain('<ProjectScreenshots');
       expect(layout.indexOf('<ProjectScreenshots')).toBeLessThan(layout.indexOf('project-panorama'));

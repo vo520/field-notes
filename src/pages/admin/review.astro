@@ -52,11 +52,11 @@ const groups = [
     </header>
 
     <div class="review-actions">
-      <a href={discussionsUrl} target="_blank" rel="noreferrer">
+      <a href={discussionsUrl} target="_blank" rel="noopener noreferrer">
         <strong>{copy.allDiscussions}</strong>
         <span>{copy.allDiscussionsHintTemplate.replace('{repo}', config.repo)}</span>
       </a>
-      <a href={discussionSearch('global-guestbook')} target="_blank" rel="noreferrer">
+      <a href={discussionSearch('global-guestbook')} target="_blank" rel="noopener noreferrer">
         <strong>{copy.guestbookDiscussions}</strong>
         <span>{copy.guestbookHint}</span>
       </a>
@@ -88,7 +88,7 @@ const groups = [
               <code class="review-term">{row.term}</code>
               <span class="review-links">
                 <a href={row.page}>{copy.viewPage}</a>
-                <a href={discussionSearch(row.term)} target="_blank" rel="noreferrer">{copy.openDiscussion}</a>
+                <a href={discussionSearch(row.term)} target="_blank" rel="noopener noreferrer">{copy.openDiscussion}</a>
               </span>
             </li>
           ))}
