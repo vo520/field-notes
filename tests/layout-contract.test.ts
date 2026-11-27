@@ -373,6 +373,8 @@ describe('light monochrome layout', () => {
     expect(palette).toContain("import { navigate } from 'astro:transitions/client'");
     expect(palette).toContain('navigate(item.href)');
     expect(header).toContain("navigate('/search/')");
+    // Shift+/ 在部分键盘布局下 key 仍是 '/'，必须让给帮助键，不能被搜索抢先导航
+    expect(header).toMatch(/event\.key !== '\/' \|\| event\.shiftKey/);
     // 页脚「随便看看」与命令面板的搜索动作同样不能整页刷新
     const footer = read('src/components/Footer.astro');
     expect(footer).toContain("import { navigate } from 'astro:transitions/client'");
@@ -915,6 +917,11 @@ describe('light monochrome layout', () => {
     expect(lightbox).toContain('.lightbox-dialog :focus-visible { outline-color: #ffffff; }');
     // 深色主题打印：打印令牌选择器必须压过 :root[data-theme='dark'] 的特异性
     expect(resume).toContain(":global(:root[data-theme='dark'])");
+    // 全站打印同样要覆盖深色变量，否则文章/项目页白纸打印是浅字看不清
+    const globalCss = read('src/styles/global.css');
+    const printBlock = globalCss.slice(globalCss.indexOf('@media print'));
+    expect(printBlock).toContain(":root[data-theme='dark']");
+    expect(printBlock).toContain('--ink: #1a1a1a');
     // 能力区编号按实际渲染区块递增，避免 metrics 缺失时出现 01/02/04
     expect(capabilities).toContain('const sectionNumber = () => String(++sectionIndex).padStart(2, \'0\');');
     expect(capabilities).not.toContain('<span>04</span>');

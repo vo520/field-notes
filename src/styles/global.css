@@ -397,6 +397,30 @@ img {
    隐藏站点级导航与浮层装饰（站点页头页脚、悬浮按钮、进度/提示条、模态），
    展开折叠代码在 ArticleLayout 内处理；颜色交给浏览器默认（白底黑字）。 */
 @media print {
+  /* 深色主题下正文变量仍是浅字深底；白纸打印会几乎看不见。
+     :root[data-theme='dark'] 特异性 (0,2,0) 高于 :root，必须用同选择器覆盖。
+     resume 页另有更完整的局部覆盖（含 body 背景），两者取值一致不冲突。 */
+  :root,
+  :root[data-theme='light'],
+  :root[data-theme='dark'] {
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --surface-soft: #ffffff;
+    --ink: #1a1a1a;
+    --ink-strong: #000000;
+    --muted: #4a4a4a;
+    --muted-weak: #666666;
+    --code: #f5f5f6;
+    --code-ink: #1a1a1a;
+    --border: rgba(0, 0, 0, 0.18);
+    --border-strong: rgba(0, 0, 0, 0.4);
+  }
+
+  body {
+    background: #ffffff;
+    color: #1a1a1a;
+  }
+
   /* 只隐藏站点级页头页脚：正文里的 <header>（文章/项目标题区、简历章节标题）
      同样是 header 元素，用元素选择器会把正文标题一并打没 */
   .site-header,
