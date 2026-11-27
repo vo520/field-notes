@@ -244,6 +244,15 @@ const copy = siteConfig.ui.commandPalette;
 
   .command-palette-trigger:hover { color: var(--ink-strong); border-color: var(--border-strong); }
 
+  @media (max-width: 768px) {
+    /* 窄屏底部固定按钮会压住筛选条与表单；移到头部操作区，和主题/菜单同排 */
+    .command-palette-trigger {
+      top: calc(22px + var(--sat, 0px));
+      right: 178px;
+      bottom: auto;
+    }
+  }
+
   .command-dialog {
     width: min(560px, calc(100vw - 32px));
     padding: 0;

@@ -170,6 +170,15 @@ const copy = siteConfig.ui.shortcuts;
     border-color: var(--border-strong);
   }
 
+  @media (max-width: 768px) {
+    /* 与命令面板入口一起收进头部，避免固定按钮遮挡正文里的筛选/表单控件 */
+    .shortcuts-trigger {
+      top: calc(22px + var(--sat, 0px));
+      right: 128px;
+      bottom: auto;
+    }
+  }
+
   .shortcuts-dialog {
     width: min(420px, calc(100vw - 32px));
     /* 10 条快捷键在手机上会超出视口，必须限高并允许内部滚动，否则底部条目点不到 */

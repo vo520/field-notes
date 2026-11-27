@@ -11,6 +11,7 @@ type ObserverCallback = (entries: Array<{ isIntersecting: boolean; target: HTMLE
 let rafCallbacks = new Map<number, (now: number) => void>();
 let nextRafId = 1;
 let observerCallback: ObserverCallback | undefined;
+let observerOptions: IntersectionObserverInit | undefined;
 let observed: HTMLElement[] = [];
 let now = 0;
 
@@ -25,6 +26,7 @@ beforeEach(() => {
   nextRafId = 1;
   observed = [];
   observerCallback = undefined;
+  observerOptions = undefined;
   now = 0;
 
   vi.stubGlobal('window', {
@@ -37,7 +39,10 @@ beforeEach(() => {
     cancelAnimationFrame: (id: number) => { rafCallbacks.delete(id); },
   });
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: ObserverCallback) { observerCallback = callback; }
+    constructor(callback: ObserverCallback, options?: IntersectionObserverInit) {
+      observerCallback = callback;
+      observerOptions = options;
+    }
     observe(node: HTMLElement) { observed.push(node); }
     unobserve(node: HTMLElement) { observed = observed.filter((item) => item !== node); }
     disconnect() { observed = []; }
@@ -111,6 +116,22 @@ describe('count-up lifecycle', () => {
     expect(a.textContent).toBe('3');
     expect(b.textContent).toBe('5');
     expect(rafCallbacks.size).toBe(0);
+    cleanup();
+  });
+});
+
+describe('reveal lifecycle', () => {
+  it('reveals tall sections as soon as any part enters the viewport', async () => {
+    const add = vi.fn();
+    const node = { classList: { add } } as unknown as HTMLElement;
+    vi.stubGlobal('document', { querySelectorAll: () => [node] });
+    const { initReveal } = await load();
+    const cleanup = initReveal();
+
+    // 项目列表整块高度远超视口，按面积计的比例阈值永远达不到
+    expect(observerOptions?.threshold).toBe(0);
+    observerCallback?.([{ isIntersecting: true, target: node }]);
+    expect(add).toHaveBeenCalledWith('is-reveal-in');
     cleanup();
   });
 });

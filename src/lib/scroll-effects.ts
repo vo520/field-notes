@@ -98,7 +98,9 @@ export function initReveal(): () => void {
         observer.unobserve(entry.target);
       }
     },
-    { threshold: 0.12, rootMargin: '0px 0px -6% 0px' },
+    // 项目列表整块可达上万像素，按比例阈值（如 12%）永远无法满足，会一直停在 pending。
+    // 用 0 阈值配合负 bottom margin：元素顶部进入视口 94% 高度内即触发，短块仍有延迟感。
+    { threshold: 0, rootMargin: '0px 0px -6% 0px' },
   );
   nodes.forEach((node) => observer.observe(node));
   return () => observer.disconnect();

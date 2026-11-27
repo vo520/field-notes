@@ -157,7 +157,8 @@ const copy = siteConfig.themeToggle;
     display: block;
   }
 
-  @media (max-width: 480px) {
+  @media (max-width: 768px) {
+    /* 窄屏头部同时容纳命令、帮助、主题、菜单四个入口；只留图标避免挤占导航 */
     .theme-toggle__label {
       display: none;
     }
