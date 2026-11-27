@@ -135,6 +135,9 @@ const copy = siteConfig.ui.commandPalette;
       input.value = '';
       render();
       dialog.showModal();
+      // 列表滚动位置要在面板显示之后才重置：dialog 未打开时是 display:none，
+      // 对隐藏元素赋值 scrollTop 不生效，重新显示时浏览器会还原上次的滚动位置。
+      list.scrollTop = 0;
       input.focus();
       input.setAttribute('aria-expanded', 'true');
       // 面板已可用，清单在后台补齐；到达后自动重绘
@@ -161,6 +164,9 @@ const copy = siteConfig.ui.commandPalette;
       ];
       list.replaceChildren();
       itemNodes = [];
+      // 重绘后必须把列表滚回顶部：否则重开面板时高亮在第一项，
+      // 但视口仍停在上次浏览到的位置，选中项与可见区域对不上。
+      list.scrollTop = 0;
       let lastGroup = '';
       matches.forEach((item, index) => {
         if (item.group !== lastGroup) {

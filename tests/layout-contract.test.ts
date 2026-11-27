@@ -1004,6 +1004,10 @@ describe('light monochrome layout', () => {
     // 索引异步重绘时不能 scrollIntoView：它会把整个 document 滚走，只剩列表自己滚
     expect(commandPalette).not.toMatch(/\.scrollIntoView\(/);
     expect(commandPalette).toContain('list.scrollTop += nodeRect.bottom - listRect.bottom + 8;');
+    // 重开面板必须把列表滚回顶部：dialog 未打开时是 display:none，
+    // 此时给 scrollTop 赋值不生效，重开会还原上次的滚动位置。
+    expect(commandPalette).toMatch(/dialog\.showModal\(\);[\s\S]*?list\.scrollTop = 0;/);
+    expect(commandPalette).not.toMatch(/render\(\);[\s\S]{0,40}list\.scrollTop = 0;[\s\S]*?dialog\.showModal\(\)/);
     // skip link 的锚点必须可聚焦，否则 Chrome 只滚到 main、焦点仍留在 body
     expect(read('src/layouts/BaseLayout.astro')).toContain('<main id="main-content" class="site-main" tabindex="-1">');
     // 标签数与标签页同口径归一化
