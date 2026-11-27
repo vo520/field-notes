@@ -99,26 +99,33 @@ const structuredData = {
     <title>{pageTitle}</title>
     <script is:inline>
       (() => {
-        let stored = null;
-        try {
-          stored = localStorage.getItem('site-theme');
-        } catch {
-          stored = null;
-        }
-        // 优先级：显式存储（仅接受合法值）→ 夜间自动（22:00–07:00 深色）→ 系统偏好 → 默认 light。
-        // 夜间自动只在用户从未手动选择时生效，手动选择过的用户永远跟随自己的偏好。
-        const scheduledTheme = (() => {
-          const hour = new Date().getHours();
-          return hour >= 22 || hour < 7 ? 'dark' : null;
-        })();
-        const theme = stored === 'dark' || stored === 'light'
-          ? stored
-          : (scheduledTheme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.colorScheme = theme;
-        // 移动端浏览器工具栏用 theme-color 上色，暗色主题下不同步会留出一条白边
-        const themeMeta = document.querySelector('meta[name="theme-color"]');
-        themeMeta?.setAttribute('content', theme === 'dark' ? '#141414' : '#ffffff');
+        // Astro ClientRouter 导航只 swap body/head，head 内联脚本不会重跑；
+        // 把解析逻辑收成函数，首屏与每次 astro:page-load 都按同一优先级重刷，
+        // 否则跨页后 data-theme / theme-color 丢失，主题按钮文案也跟着回落到浅色。
+        const apply = () => {
+          let stored = null;
+          try {
+            stored = localStorage.getItem('site-theme');
+          } catch {
+            stored = null;
+          }
+          // 优先级：显式存储（仅接受合法值）→ 夜间自动（22:00–07:00 深色）→ 系统偏好 → 默认 light。
+          // 夜间自动只在用户从未手动选择时生效，手动选择过的用户永远跟随自己的偏好。
+          const scheduledTheme = (() => {
+            const hour = new Date().getHours();
+            return hour >= 22 || hour < 7 ? 'dark' : null;
+          })();
+          const theme = stored === 'dark' || stored === 'light'
+            ? stored
+            : (scheduledTheme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          // 移动端浏览器工具栏用 theme-color 上色，暗色主题下不同步会留出一条白边
+          const themeMeta = document.querySelector('meta[name="theme-color"]');
+          themeMeta?.setAttribute('content', theme === 'dark' ? '#141414' : '#ffffff');
+        };
+        apply();
+        document.addEventListener('astro:page-load', apply);
       })();
     </script>
   </head>

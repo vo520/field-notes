@@ -633,6 +633,11 @@ describe('light monochrome layout', () => {
     // 夜间自动主题只在未手动选择时生效（首屏 + 运行中两处）
     expect(baseLayout).toContain('scheduledTheme');
     expect(read('src/components/ThemeToggle.astro')).toContain('manualChoiceStored');
+    // ClientRouter 导航后 head 内联脚本不再执行，主题必须挂 astro:page-load 重刷
+    expect(baseLayout).toContain("document.addEventListener('astro:page-load', apply)");
+    // 系统偏好切换也要遵守夜间自动，不能只在首屏/定时周期判定
+    const themeToggle = read('src/components/ThemeToggle.astro');
+    expect(themeToggle).toContain('hour >= 22 || hour < 7 ? \'dark\' : (event.matches');
 
     // 打印样式隐藏全部浮层装饰
     expect(globalCss).toContain('@media print');

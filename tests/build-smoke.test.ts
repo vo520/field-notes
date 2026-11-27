@@ -136,6 +136,8 @@ describe('static site build', () => {
       expect(home).toContain('data-theme-toggle');
       expect(home.match(/<button\b[^>]*data-theme-toggle[^>]*>/g)).toHaveLength(1);
       expect(home).toContain("localStorage.getItem('site-theme')");
+      // ClientRouter 导航不重跑 head 内联脚本，主题必须在每次 page-load 后重刷
+      expect(home).toContain("document.addEventListener('astro:page-load', apply)");
       for (const legacyTheme of ['observatory', 'nebula', 'terminal']) {
         expect(home).not.toContain(legacyTheme);
       }

@@ -73,7 +73,11 @@ const copy = siteConfig.themeToggle;
         const stored = localStorage.getItem('site-theme');
         if (stored === 'dark' || stored === 'light') return;
       } catch { return; }
-      applyTheme(event.matches ? 'dark' : 'light', false);
+      // 与首屏脚本、scheduledTimer 同一优先级：夜间自动（22:00–07:00）高于系统偏好，
+      // 否则夜间把系统切浅色会立刻变浅，要等下一个 60s 周期才纠正回来。
+      const hour = new Date().getHours();
+      const expected = hour >= 22 || hour < 7 ? 'dark' : (event.matches ? 'dark' : 'light');
+      applyTheme(expected, false);
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key !== 'site-theme') return;
