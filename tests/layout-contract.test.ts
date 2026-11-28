@@ -386,6 +386,21 @@ describe('light monochrome layout', () => {
     expect(shortcuts).toContain("document.querySelector('dialog[open]')");
   });
 
+  it('renders shortcut keys with kbd semantics and monospace keycaps', () => {
+    const shortcuts = read('src/components/KeyboardShortcuts.astro');
+
+    // 键位是物理按键，用 <kbd> 承载语义（读屏播报更准），并配等宽字体
+    expect(shortcuts).toContain('<kbd>⌘K</kbd>');
+    expect(shortcuts).toContain('<kbd>Esc</kbd>');
+    expect(shortcuts).toMatch(/\.shortcuts-dialog kbd \{[\s\S]*?font-family: var\(--font-mono\);/);
+
+    // dt 不再自带边框底色，避免与键帽形成"框中框"
+    expect(shortcuts).not.toMatch(/\.shortcuts-dialog dt \{[^}]*border:/);
+
+    // 组合键的箭头只是分隔符，不是按键本身
+    expect(shortcuts).toContain('<span aria-hidden="true">→</span>');
+  });
+
   it('routes programmatic navigation through the client router with compositor-driven progress', () => {
     const shortcuts = read('src/components/KeyboardShortcuts.astro');
     const palette = read('src/components/CommandPalette.astro');
@@ -534,6 +549,16 @@ describe('light monochrome layout', () => {
     expect(palette).toContain("document.querySelector('dialog[open]')");
     expect(lightbox).toContain("document.querySelector('dialog[open]')");
     expect(screenshots).toContain("document.querySelector('dialog[open]')");
+
+    // 四个浮层关闭后都要把焦点还给触发元素，否则键盘用户会掉回 body
+    for (const source of [palette, lightbox, screenshots, read('src/components/KeyboardShortcuts.astro')]) {
+      expect(source).toContain('lastTrigger');
+      expect(source).toContain("addEventListener('close'");
+    }
+    // 焦点归还要晚一帧：原生 dialog 在 close 事件之后才做自己的焦点归位
+    expect(screenshots).toMatch(/addEventListener\('close',[\s\S]*?requestAnimationFrame\(/);
+    // 合成点击时 activeElement 可能还是 body，要回退到打开按钮
+    expect(screenshots).toContain('active !== document.body');
 
     // 搜索结果是 combobox + listbox，方向键高亮项需对读屏可见
     expect(search).toContain('role="combobox"');

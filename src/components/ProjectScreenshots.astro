@@ -216,15 +216,29 @@ const initialProgress = `01 / ${String(screenshots.length).padStart(2, '0')}`;
 
     const thumbnailHandlers = thumbnailButtons.map((_, index) => () => selectManually(index));
     thumbnailButtons.forEach((button, index) => button.addEventListener('click', thumbnailHandlers[index]!));
+    // 打开前的触发元素：关闭后把焦点还回去，键盘用户不会掉回 body。
+    // 合成点击（脚本派发）时 activeElement 可能还是 body，这种情况回退到打开按钮本身。
+    let lastTrigger: HTMLElement | null = null;
     const onOpen = () => {
       // 其它模态已打开时不叠加第二个浮层
       if (document.querySelector('dialog[open]')) return;
+      const active = document.activeElement;
+      lastTrigger = active instanceof HTMLElement && active !== document.body ? active : openButton;
       dialog.showModal();
     };
     const onClose = () => dialog.close();
     const onPrev = () => selectManually(currentIndex - 1);
     const onNext = () => selectManually(currentIndex + 1);
     const onDialogClick = (event: MouseEvent) => { if (event.target === dialog) dialog.close(); };
+    // 关闭后归还焦点：原生 dialog 在 close 事件之后才做自己的焦点归位，
+    // 同步 focus 会被覆盖，推迟到下一帧再接管
+    dialog.addEventListener('close', () => {
+      const trigger = lastTrigger;
+      if (!trigger?.isConnected) return;
+      requestAnimationFrame(() => {
+        if (trigger.isConnected) trigger.focus({ preventScroll: true });
+      });
+    });
     openButton.addEventListener('click', onOpen);
     closeButton.addEventListener('click', onClose);
     previousButton.addEventListener('click', onPrev);

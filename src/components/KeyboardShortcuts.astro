@@ -24,16 +24,16 @@ const copy = siteConfig.ui.shortcuts;
     </header>
     <p class="shortcuts-dialog__intro">{copy.intro}</p>
     <dl>
-      <div><dt>⌘K / Ctrl+K</dt><dd>{copy.commandPalette}</dd></div>
-      <div><dt>/</dt><dd>{copy.openSearch}</dd></div>
-      <div><dt>J / K</dt><dd>{copy.prevNext}</dd></div>
-      <div><dt>T</dt><dd>{copy.toggleTheme}</dd></div>
-      <div><dt>G → H</dt><dd>{copy.gotoHome}</dd></div>
-      <div><dt>G → A</dt><dd>{copy.gotoAbout}</dd></div>
-      <div><dt>G → P</dt><dd>{copy.gotoProjects}</dd></div>
-      <div><dt>G → S</dt><dd>{copy.gotoSearch}</dd></div>
-      <div><dt>?</dt><dd>{copy.help}</dd></div>
-      <div><dt>Esc</dt><dd>{copy.closeLabel}</dd></div>
+      <div><dt><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></dt><dd>{copy.commandPalette}</dd></div>
+      <div><dt><kbd>/</kbd></dt><dd>{copy.openSearch}</dd></div>
+      <div><dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>{copy.prevNext}</dd></div>
+      <div><dt><kbd>T</kbd></dt><dd>{copy.toggleTheme}</dd></div>
+      <div><dt><kbd>G</kbd> <span aria-hidden="true">→</span> <kbd>H</kbd></dt><dd>{copy.gotoHome}</dd></div>
+      <div><dt><kbd>G</kbd> <span aria-hidden="true">→</span> <kbd>A</kbd></dt><dd>{copy.gotoAbout}</dd></div>
+      <div><dt><kbd>G</kbd> <span aria-hidden="true">→</span> <kbd>P</kbd></dt><dd>{copy.gotoProjects}</dd></div>
+      <div><dt><kbd>G</kbd> <span aria-hidden="true">→</span> <kbd>S</kbd></dt><dd>{copy.gotoSearch}</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>{copy.help}</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>{copy.closeLabel}</dd></div>
     </dl>
     <p class="shortcuts-dialog__note">{copy.note}</p>
   </div>
@@ -232,20 +232,34 @@ const copy = siteConfig.ui.shortcuts;
 
   .shortcuts-dialog dl div {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: 108px minmax(0, 1fr);
     align-items: center;
     gap: 12px;
   }
 
+  /* 键位用 <kbd> 承载：语义上它就是物理按键，读屏播报更准确；等宽字体让
+     ⌘K / Ctrl+K 这类组合的字符对齐，看起来也更像键帽。
+     dt 本身不再加边框底色，避免和外层键帽形成"框中框"的重复视觉。 */
   .shortcuts-dialog dt {
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  .shortcuts-dialog kbd {
+    padding: 3px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
     color: var(--ink-strong);
     background: var(--surface-soft);
-    font-family: var(--font-sans);
-    font-size: 0.78rem;
-    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    line-height: 1.4;
+    white-space: nowrap;
   }
 
   .shortcuts-dialog dd { margin: 0; font-size: 0.9rem; }
