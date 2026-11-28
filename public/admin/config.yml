@@ -372,6 +372,7 @@ collections:
                   - { name: eyebrow, label: 英文小标题, widget: string }
                   - { name: title, label: 标题, widget: string }
                   - { name: description, label: 说明, widget: text }
+                  - { name: descriptionTemplate, label: 窗口说明模板, widget: string, pattern: ['\{days\}', '必须包含 {days} 占位符'], hint: '窗口天数自适应，必须包含 {days}' }
                   - { name: totalTemplate, label: 年度总数模板, widget: string, pattern: ['\{count\}', '必须包含 {count} 占位符'], hint: '必须包含 {count}' }
                   - { name: unit, label: 数量单位, widget: string }
                   - { name: less, label: 图例少端, widget: string }

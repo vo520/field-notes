@@ -253,6 +253,8 @@ export const siteSchema = z.object({
       eyebrow: text,
       title: text,
       description: text,
+      // 窗口自适应后描述要跟着实际天数走
+      descriptionTemplate: template('{days}'),
       totalTemplate: template('{count}'),
       unit: text,
       less: text,

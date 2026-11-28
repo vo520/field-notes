@@ -362,6 +362,16 @@ describe('light monochrome layout', () => {
     expect(heatmap).toContain('writing-heatmap__years');
     expect(heatmap).toContain('class="writing-heatmap__scroll" role="region" aria-label={copy.title} tabindex="0"');
 
+    // 热力图窗口自适应：文章集中时硬画 365 天会得到一张几乎全空的图
+    expect(heatmap).toContain('const rawDays = Math.min(365, Math.max(28, spanDays));');
+    expect(heatmap).toContain('const targetDays = Math.ceil(rawDays / 7) * 7;');
+    // 起点必须落在周日，否则首列错位
+    expect(heatmap).toContain('start.setDate(start.getDate() - start.getDay());');
+    // 描述文案跟随实际窗口天数
+    expect(heatmap).toContain("copy.descriptionTemplate.replace('{days}', String(windowDays))");
+    expect(read('src/data/about.json')).toContain('"descriptionTemplate"');
+    expect(read('src/lib/site-schema.ts')).toContain("descriptionTemplate: template('{days}')");
+
     // prefetch 悬停预取
     const config = read('astro.config.mjs');
     expect(config).toContain("prefetch: { prefetchAll: true, defaultStrategy: 'hover' }");

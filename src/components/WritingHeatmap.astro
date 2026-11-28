@@ -1,6 +1,6 @@
 ---
 /**
- * 写作热力图：过去 365 天按发布日期聚合文章数。
+ * 写作热力图：按发布日期聚合文章数，最多回溯 365 天。
  * 纯 SSR 计算，零运行时依赖；按周列、按日行排布，空格补在首尾保证列对齐。
  */
 import type { CollectionEntry } from 'astro:content';
@@ -15,11 +15,9 @@ interface Props {
 const { articles } = Astro.props;
 const copy = siteConfig.about.heatmap;
 
-// 以今天为终点回溯 365 天，按本地日历日归一（publishedAt 是 Date）
+// 以今天为终点回溯，按本地日历日归一（publishedAt 是 Date）
 const today = new Date();
 today.setHours(0, 0, 0, 0);
-const start = new Date(today);
-start.setDate(start.getDate() - 364);
 
 const counts = new Map<string, number>();
 for (const article of articles) {
@@ -29,8 +27,37 @@ for (const article of articles) {
   counts.set(key, (counts.get(key) ?? 0) + 1);
 }
 
+// 窗口自适应：文章集中在一两天时，硬画满 365 天会得到一张几乎全空的图，
+// 表达力为零。改成从「最早有文章的当天」起算，最多 365 天——
+// 内容集中时图紧凑，内容分散时自动铺满整年。
+const earliest = [...counts.keys()].reduce<string | null>((min, key) => {
+  if (!min) return key;
+  return key < min ? key : min;
+}, null);
+const earliestDate = earliest ? new Date(`${earliest}T00:00:00`) : null;
+const spanDays = earliestDate
+  ? Math.floor((today.getTime() - earliestDate.getTime()) / 86_400_000) + 1
+  : 365;
+// 天数取 7 的倍数才能填满整列（每列 7 天），且至少留 4 周，
+// 否则内容集中时图会缩成一条线，格子挤在一起反而看不清
+const rawDays = Math.min(365, Math.max(28, spanDays));
+// 网格按周列排布（每列 7 天），窗口起点必须落在周日，否则首列会错位。
+// 先按目标天数定起点，再回退到周日；回退量不是 7 的倍数，
+// 所以整周数要相应上调，保证窗口总长仍是 7 的倍数、列列对齐。
+const targetDays = Math.ceil(rawDays / 7) * 7;
+const probe = new Date(today);
+probe.setDate(probe.getDate() - (targetDays - 1));
+const weekPad = probe.getDay();
+const windowDays = targetDays + weekPad;
+// 回退后可能超出 365 天上限，超出时整周回退（每列 7 天）
+const cappedDays = Math.min(365, Math.floor(windowDays / 7) * 7);
+
+const start = new Date(today);
+start.setDate(start.getDate() - (cappedDays - 1));
+start.setDate(start.getDate() - start.getDay());
+
 const days: { key: string; date: Date; count: number }[] = [];
-for (let i = 0; i < 365; i += 1) {
+for (let i = 0; i < cappedDays; i += 1) {
   const date = new Date(start);
   date.setDate(start.getDate() + i);
   const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -83,7 +110,7 @@ const monthLabels = days
 <section class="writing-heatmap" aria-labelledby="writing-heatmap-title" data-reveal>
   <p class="eyebrow">{copy.eyebrow}</p>
   <h2 id="writing-heatmap-title">{copy.title}</h2>
-  <p class="writing-heatmap__intro">{copy.description}</p>
+  <p class="writing-heatmap__intro">{copy.descriptionTemplate.replace('{days}', String(windowDays))}</p>
   {total > 0 ? (
     <div class="writing-heatmap__total">{copy.totalTemplate.replace('{count}', String(total))}</div>
   ) : (
