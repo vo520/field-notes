@@ -68,9 +68,10 @@ const total = projects.length;
             data-project-filter-kind="category"
             data-project-filter-count={count}
             aria-pressed={key === ALL_PROJECT_CATEGORIES ? 'true' : 'false'}
+            aria-label={`${label}，${siteConfig.ui.projectCountAriaTemplate.replace('{count}', String(count))}`}
           >
             <span>{label}</span>
-            <span class="project-filter__count" aria-label={siteConfig.ui.projectCountAriaTemplate.replace('{count}', String(count))}>{count}</span>
+            <span class="project-filter__count" aria-hidden="true">{count}</span>
           </button>
         ))}
       </div>
@@ -83,9 +84,10 @@ const total = projects.length;
             data-project-filter-kind="status"
             data-project-filter-count={count}
             aria-pressed={key === 'all' ? 'true' : 'false'}
+            aria-label={`${label}，${siteConfig.ui.projectCountAriaTemplate.replace('{count}', String(count))}`}
           >
             <span>{label}</span>
-            <span class="project-filter__count">{count}</span>
+            <span class="project-filter__count" aria-hidden="true">{count}</span>
           </button>
         ))}
       </div>
@@ -98,9 +100,10 @@ const total = projects.length;
             data-project-filter-kind="tech"
             data-project-filter-count={count}
             aria-pressed={key === 'all' ? 'true' : 'false'}
+            aria-label={`${label}，${siteConfig.ui.projectCountAriaTemplate.replace('{count}', String(count))}`}
           >
             <span>{label}</span>
-            <span class="project-filter__count">{count}</span>
+            <span class="project-filter__count" aria-hidden="true">{count}</span>
           </button>
         ))}
       </div>

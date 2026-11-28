@@ -478,6 +478,8 @@ img {
     --header-glass: Canvas;
   }
 
-  :where(button) { border: 1px solid ButtonText; }
-  :where(button, a):focus-visible { outline-color: Highlight; }
+  /* 组件里的 border:0 会盖掉低特异性兜底；高对比度下按钮边界必须保留 */
+  button { border: 1px solid ButtonText !important; }
+  button:focus-visible,
+  a:focus-visible { outline-color: Highlight !important; }
 }

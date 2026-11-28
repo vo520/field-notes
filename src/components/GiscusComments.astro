@@ -61,6 +61,14 @@ const config = resolveGiscusConfig(import.meta.env);
   const hosts = document.querySelectorAll<HTMLElement>('[data-giscus-host]');
   // 主题可能在 giscus 脚本/iframe 加载完成前切换，必须保留最新值供 iframe 就绪后补发
   let currentTheme = resolveGiscusTheme(document.documentElement.dataset.theme);
+  // client.js 返回 200 但后端/配置失败时不会触发 script.error，也不会注入 iframe。
+  // 用挂载点级超时兜住这条路径，避免评论区永久空白且没有重试入口。
+  const loadTimers = new Map<HTMLElement, number>();
+  const clearLoadTimer = (mount: HTMLElement) => {
+    const timer = loadTimers.get(mount);
+    if (timer) window.clearTimeout(timer);
+    loadTimers.delete(mount);
+  };
 
   const syncGiscusFrames = (theme: string) => {
     document.querySelectorAll<HTMLIFrameElement>('iframe.giscus-frame').forEach((frame) => {
@@ -69,6 +77,7 @@ const config = resolveGiscusConfig(import.meta.env);
   };
 
   const showLoadError = (host: HTMLElement, mount: HTMLElement) => {
+    clearLoadTimer(mount);
     const message = document.createElement('p');
     message.className = 'giscus-error';
     message.setAttribute('role', 'alert');
@@ -117,6 +126,12 @@ const config = resolveGiscusConfig(import.meta.env);
     if (mount.dataset.term) attributes.term = mount.dataset.term;
     Object.entries(attributes).forEach(([name, value]) => script.setAttribute(`data-${name}`, value));
     mount.append(script);
+    clearLoadTimer(mount);
+    loadTimers.set(mount, window.setTimeout(() => {
+      loadTimers.delete(mount);
+      if (mount.dataset.loaded !== 'true') return;
+      if (!mount.querySelector('iframe.giscus-frame')) showLoadError(host, mount);
+    }, 10000));
   };
 
   // iframe 的 load 不冒泡，但捕获阶段能在挂载节点上拿到；此时补发一次，避免切换主题消息丢失
@@ -124,6 +139,7 @@ const config = resolveGiscusConfig(import.meta.env);
     const mount = host.querySelector<HTMLElement>('[data-giscus-mount]');
     mount?.addEventListener('load', (event) => {
       if (event.target instanceof HTMLIFrameElement && event.target.classList.contains('giscus-frame')) {
+        clearLoadTimer(mount);
         syncGiscusFrames(currentTheme);
       }
     }, true);
@@ -156,6 +172,8 @@ const config = resolveGiscusConfig(import.meta.env);
   return () => {
     observer?.disconnect();
     document.removeEventListener('site-theme-change', onThemeChange);
+    loadTimers.forEach((timer) => window.clearTimeout(timer));
+    loadTimers.clear();
   };
   });
 </script>

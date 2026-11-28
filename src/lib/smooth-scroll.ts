@@ -17,6 +17,12 @@ export function createSmoothScroll(): SmoothScrollController {
   let running = false;
   // 最近一次插值写入时间：仅在插值停止后忽略浏览器回抛的自身 scroll 事件
   let lastWriteAt = 0;
+  // 偏好在会话中可能被系统设置改变，持有 MediaQueryList 而不是每次 start 时新建临时对象
+  const query = (value: string) => (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(value)
+    : null);
+  const fineQuery = query('(pointer: fine)');
+  const reduceQuery = query('(prefers-reduced-motion: reduce)');
 
   const getMax = () => Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
 
@@ -114,8 +120,8 @@ export function createSmoothScroll(): SmoothScrollController {
 
   const start = () => {
     stop(); // 幂等：避免重复挂载时监听器叠加导致滚轮加速
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!fineQuery?.matches) return;
+    if (reduceQuery?.matches) return;
     current = target = window.scrollY;
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('scroll', onScrollSync, { passive: true });
@@ -131,6 +137,14 @@ export function createSmoothScroll(): SmoothScrollController {
     rafId = 0;
     lastWriteAt = 0;
   };
+
+  // 用户中途开启减动效时立刻停掉强制 instant 滚动；关掉后再按当前能力重新启用。
+  if (reduceQuery && typeof reduceQuery.addEventListener === 'function') {
+    reduceQuery.addEventListener('change', () => {
+      if (reduceQuery.matches) stop();
+      else start();
+    });
+  }
 
   return { start, stop, halt };
 }

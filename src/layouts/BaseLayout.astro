@@ -71,6 +71,23 @@ const structuredData = {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="generator" content={Astro.generator} />
+    <!-- 无 JS 时移动端导航必须直接可见；纯 JS 控件隐藏，不给用户“能点但没反应”的假入口。 -->
+    <noscript>
+      <style is:inline>
+        [data-menu-toggle],
+        [data-theme-toggle],
+        [data-command-open],
+        [data-shortcuts-open],
+        [data-random-links],
+        #back-to-top,
+        .toc-anchor-copy,
+        [data-project-filter-bar],
+        [data-article-filters] { display: none !important; }
+        @media (max-width: 768px) {
+          #site-nav { display: grid !important; }
+        }
+      </style>
+    </noscript>
     <ClientRouter fallback="none" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />

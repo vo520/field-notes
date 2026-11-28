@@ -61,50 +61,63 @@ const isActive = (href: string) => href === '/' ? currentPath === '/' : currentP
     document.addEventListener('keydown', onKeydown);
 
     // 滚动方向感知：桌面精确指针下下滑收起、上滑展开；移动端/减动效保持常显。
+    // CSS 媒体查询会随系统偏好即时切换，JS 也必须监听 change，否则用户中途开启
+    // 减动效后 CSS 停了、头部却继续收起，同一偏好出现两套行为。
     let removeScroll = () => {};
-    if (window.matchMedia('(pointer: fine)').matches
-      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const fineQuery = window.matchMedia('(pointer: fine)');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const setupTuck = () => {
+      removeScroll();
+      if (!fineQuery.matches || motionQuery.matches) return;
       const header = document.querySelector('.site-header');
-      if (header) {
-        const TOP_THRESHOLD = 120;
-        const DELTA = 4;
-        let lastY = window.scrollY;
-        // 读阶段取滚动位置，写阶段才切换 class
-        let currentY = window.scrollY;
-        let shouldTuck = false;
-        // 焦点进入被 transform 移出视口的头部时，Tab 会落在看不见的位置；
-        // 仅靠 scroll 帧判断不够——键盘 Tab 本身不产生滚动事件，必须即时展开。
-        const onFocusIn = () => {
-          shouldTuck = false;
-          header.classList.remove('is-tucked');
-        };
-        header.addEventListener('focusin', onFocusIn);
-        const stopFrames = onScrollFrame({
-          read: () => {
-            currentY = window.scrollY;
-            // 键盘焦点进入头部时必须展开：is-tucked 用 transform 把整条头部移出视口，
-            // 但 Tab 仍会聚焦其中的品牌/导航链接，焦点会落在看不见的位置
-            const locked = document.querySelector('.site-nav.is-open, dialog[open]')
-              || document.activeElement?.matches('[data-search-input]')
-              || header.contains(document.activeElement);
-            if (currentY < TOP_THRESHOLD || locked) shouldTuck = false;
-            else if (currentY > lastY + DELTA) shouldTuck = true;
-            else if (currentY < lastY - DELTA) shouldTuck = false;
-            lastY = currentY;
-          },
-          write: () => {
-            header.classList.toggle('is-tucked', shouldTuck);
-          },
-        });
-        removeScroll = () => {
-          stopFrames();
-          header.removeEventListener('focusin', onFocusIn);
-        };
-      }
-    }
+      if (!header) return;
+
+      const TOP_THRESHOLD = 120;
+      const DELTA = 4;
+      let lastY = window.scrollY;
+      // 读阶段取滚动位置，写阶段才切换 class
+      let currentY = window.scrollY;
+      let shouldTuck = false;
+      // 焦点进入被 transform 移出视口的头部时，Tab 会落在看不见的位置；
+      // 仅靠 scroll 帧判断不够——键盘 Tab 本身不产生滚动事件，必须即时展开。
+      const onFocusIn = () => {
+        shouldTuck = false;
+        header.classList.remove('is-tucked');
+      };
+      header.addEventListener('focusin', onFocusIn);
+      const stopFrames = onScrollFrame({
+        read: () => {
+          currentY = window.scrollY;
+          // 键盘焦点进入头部时必须展开：is-tucked 用 transform 把整条头部移出视口，
+          // 但 Tab 仍会聚焦其中的品牌/导航链接，焦点会落在看不见的位置
+          const locked = document.querySelector('.site-nav.is-open, dialog[open]')
+            || document.activeElement?.matches('[data-search-input]')
+            || header.contains(document.activeElement);
+          if (currentY < TOP_THRESHOLD || locked) shouldTuck = false;
+          else if (currentY > lastY + DELTA) shouldTuck = true;
+          else if (currentY < lastY - DELTA) shouldTuck = false;
+          lastY = currentY;
+        },
+        write: () => {
+          header.classList.toggle('is-tucked', shouldTuck);
+        },
+      });
+      removeScroll = () => {
+        stopFrames();
+        header.classList.remove('is-tucked');
+        header.removeEventListener('focusin', onFocusIn);
+      };
+    };
+    const onMotionPreferenceChange = () => setupTuck();
+
+    setupTuck();
+    fineQuery.addEventListener('change', onMotionPreferenceChange);
+    motionQuery.addEventListener('change', onMotionPreferenceChange);
 
     return () => {
       document.removeEventListener('keydown', onKeydown);
+      fineQuery.removeEventListener('change', onMotionPreferenceChange);
+      motionQuery.removeEventListener('change', onMotionPreferenceChange);
       removeScroll();
     };
   });

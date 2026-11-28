@@ -1176,6 +1176,40 @@ describe('light monochrome layout', () => {
     expect((JSON.parse(read('src/data/articles.json')) as { archive: { empty: string } }).archive.empty.length)
       .toBeGreaterThan(0);
     expect(globalCss).toContain('@media (forced-colors: active)');
+    expect(globalCss).toContain('button { border: 1px solid ButtonText !important; }');
+    expect(globalCss).toContain('outline-color: Highlight !important;');
+  });
+
+  it('keeps no-JS fallbacks, live motion preferences and error recovery explicit', () => {
+    const base = read('src/layouts/BaseLayout.astro');
+    const header = read('src/components/Header.astro');
+    const smooth = read('src/lib/smooth-scroll.ts');
+    const giscus = read('src/components/GiscusComments.astro');
+    const gallery = read('src/components/ProjectGallery.astro');
+
+    // 无 JS 时移动端导航直接展开，纯 JS 控件不再假装可点
+    expect(base).toContain('<noscript>');
+    expect(base).toContain('#site-nav { display: grid !important; }');
+    expect(base).toContain('[data-menu-toggle],');
+    expect(base).toContain('[data-project-filter-bar],');
+    expect(base).toContain('[data-article-filters]');
+
+    // 偏好在会话中改变时 JS 动效要跟随 CSS，而不是等下次刷新
+    expect(header).toContain("const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')");
+    expect(header).toContain("motionQuery.addEventListener('change', onMotionPreferenceChange)");
+    expect(header).toContain("motionQuery.removeEventListener('change', onMotionPreferenceChange)");
+    expect(smooth).toContain("const reduceQuery = query('(prefers-reduced-motion: reduce)')");
+    expect(smooth).toContain("reduceQuery.addEventListener('change'");
+    expect(smooth).toContain('if (reduceQuery.matches) stop();');
+
+    // client.js 成功但没有 iframe 时也要给出错误与重试
+    expect(giscus).toContain('window.setTimeout(() => {');
+    expect(giscus).toContain("if (!mount.querySelector('iframe.giscus-frame')) showLoadError(host, mount)");
+    expect(giscus).toContain('loadTimers.forEach((timer) => window.clearTimeout(timer));');
+
+    // 计数语义放到按钮上，span 只负责视觉数字
+    expect(gallery).toContain('aria-label={`${label}，${siteConfig.ui.projectCountAriaTemplate.replace(\'{count}\', String(count))}`}');
+    expect(gallery).toContain('class="project-filter__count" aria-hidden="true"');
   });
 
   it('keeps every responsive breakpoint on the shared 480/640/768/1024 scale', () => {
