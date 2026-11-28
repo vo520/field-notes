@@ -1212,6 +1212,37 @@ describe('light monochrome layout', () => {
     expect(gallery).toContain('class="project-filter__count" aria-hidden="true"');
   });
 
+  it('resets scroll effects and sticky stages when motion preference changes', () => {
+    const effects = read('src/lib/scroll-effects.ts');
+    const screenshots = read('src/components/ProjectScreenshots.astro');
+    const gallery = read('src/components/ProjectScrollGallery.astro');
+    const globalCss = read('src/styles/global.css');
+
+    expect(effects).toContain("query.addEventListener('change', onMotionChange)");
+    expect(effects).toContain("query.removeEventListener('change', onMotionChange)");
+    expect(effects).toContain('node.textContent = value');
+    expect(screenshots).toContain("window.matchMedia('(prefers-reduced-motion: reduce)')");
+    expect(screenshots).toContain("motionQuery.addEventListener('change', onMotionChange)");
+    expect(screenshots).toContain('delete scrollStage.dataset.active');
+    expect(gallery).toContain("motionQuery.addEventListener('change', onMotionChange)");
+    expect(gallery).toContain('delete root.dataset.active');
+    expect(globalCss).toContain('[data-reveal].is-reveal-pending:focus-within');
+    expect(globalCss).toMatch(/@media print[\s\S]*?\.project-filter-bar,/);
+    expect(globalCss).toMatch(/@media print[\s\S]*?opacity: 1 !important/);
+  });
+
+  it('keeps admin validation recoverable and offline upgrades safe', () => {
+    const admin = read('src/pages/admin/index.astro');
+    const sw = read('public/sw.js');
+
+    expect(admin).toContain('function hideCategoryError()');
+    expect(admin).not.toContain('12_000');
+    expect(admin).toContain("close.textContent = '关闭'");
+    expect(admin).toContain('border-color: Highlight !important');
+    expect(sw).toContain("const CRITICAL_SHELL = ['/', '/404.html']");
+    expect(sw).toMatch(/install[\s\S]*?missingCritical\.length > 0[\s\S]*?skipWaiting/);
+  });
+
   it('keeps every responsive breakpoint on the shared 480/640/768/1024 scale', () => {
     const allowed = new Set([480, 640, 768, 1024]);
     const breakpoints = readStyleSources('src').flatMap((file) =>

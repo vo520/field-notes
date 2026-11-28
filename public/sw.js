@@ -8,14 +8,27 @@
 const CACHE = 'field-notes-v1';
 // 离线壳复用构建产物：不新增 HTML 文件，避免影响静态页计数与 OG 断言
 const SHELL = ['/', '/404.html', '/favicon.svg'];
+// 关键壳缺失时不能让新版本激活，否则旧缓存被清掉后离线兜底会彻底消失
+const CRITICAL_SHELL = ['/', '/404.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
       // addAll 是原子的：任一资源失败会让整个离线壳都进不了缓存。
       // 逐个写入后，即使 favicon 这类非关键资源失败，/ 与 /404.html 仍可用于离线兜底。
-      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
-      .catch(() => undefined)
+      .then(async (cache) => {
+        const results = await Promise.allSettled(SHELL.map((url) => cache.add(url)));
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') console.warn(`[sw] 缓存失败：${SHELL[index]}`);
+        });
+        const missingCritical = CRITICAL_SHELL.filter((url) => {
+          const index = SHELL.indexOf(url);
+          return results[index]?.status === 'rejected';
+        });
+        if (missingCritical.length > 0) {
+          throw new Error(`离线壳关键资源缓存失败：${missingCritical.join('、')}`);
+        }
+      })
       .then(() => self.skipWaiting()),
   );
 });

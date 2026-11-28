@@ -379,6 +379,12 @@ img {
   transform: translateY(0);
 }
 
+/* opacity:0 不会移出 Tab 顺序：焦点进入时立刻显形，避免焦点落在透明内容上 */
+[data-reveal].is-reveal-pending:focus-within {
+  opacity: 1;
+  transform: none;
+}
+
 /* data-theme 由 BaseLayout 的内联脚本始终显式写入；代码块主题只跟随 data-theme，
    避免禁用 JS 时出现「浅色页面 + 深色代码块」的不一致（此时页面 body 恒为浅色）。 */
 
@@ -420,6 +426,18 @@ img {
   body {
     background: #ffffff;
     color: #1a1a1a;
+  }
+
+  /* 未滚动到的淡入区块不能把内容整块印成透明；筛选与复制按钮不属于打印内容 */
+  [data-reveal].is-reveal-pending {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .filter-bar,
+  .project-filter-bar,
+  [data-copy-link] {
+    display: none !important;
   }
 
   /* 屏幕上的宽表是 block + overflow-x:auto（键盘可达），但纸宽固定会裁掉右侧列 */

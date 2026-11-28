@@ -312,26 +312,40 @@ const initialProgress = `01 / ${String(screenshots.length).padStart(2, '0')}`;
       dialog.removeEventListener('touchend', onTouchEnd);
     });
 
-    // 桌面 sticky 帧序列：进度映射截图索引，段内局部进度做轻微推近镜头
-    if (screenshots.length > 2 && canUseStickyMotion()) {
-      if (scrollStage) {
-        scrollStage.dataset.active = '1';
-        const stopStage = observeStageProgress(scrollStage, (value) => {
-          if (manualLock) {
-            if (Math.abs(window.scrollY - lastScrollY) < 2) return;
-            manualLock = false;
-          }
-          lastScrollY = window.scrollY;
-          if (dialog.open) return;
-          const segment = value * screenshots.length;
-          const index = Math.min(screenshots.length - 1, Math.floor(segment));
-          if (index !== currentIndex) selectScreenshot(index);
-          scrollStage.style.setProperty('--screenshot-progress', value.toFixed(4));
-          scrollStage.style.setProperty('--screenshot-local', easeOutQuad(clamp01(segment - index)).toFixed(4));
-        });
-        cleanups.push(stopStage);
-      }
-    }
+    // 桌面 sticky 帧序列：进度映射截图索引，段内局部进度做轻微推近镜头。
+    // 偏好中途切换时必须能整体启停，否则 CSS 停了而 JS 还在逐帧改图。
+    let stopStage: (() => void) | null = null;
+    const configureStage = () => {
+      stopStage?.();
+      stopStage = null;
+      if (scrollStage) delete scrollStage.dataset.active;
+      if (!scrollStage || screenshots.length <= 2 || !canUseStickyMotion()) return;
+
+      scrollStage.dataset.active = '1';
+      stopStage = observeStageProgress(scrollStage, (value) => {
+        if (manualLock) {
+          if (Math.abs(window.scrollY - lastScrollY) < 2) return;
+          manualLock = false;
+        }
+        lastScrollY = window.scrollY;
+        if (dialog.open) return;
+        const segment = value * screenshots.length;
+        const index = Math.min(screenshots.length - 1, Math.floor(segment));
+        if (index !== currentIndex) selectScreenshot(index);
+        scrollStage.style.setProperty('--screenshot-progress', value.toFixed(4));
+        scrollStage.style.setProperty('--screenshot-local', easeOutQuad(clamp01(segment - index)).toFixed(4));
+      });
+    };
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = () => configureStage();
+
+    configureStage();
+    motionQuery.addEventListener('change', onMotionChange);
+    cleanups.push(() => {
+      motionQuery.removeEventListener('change', onMotionChange);
+      stopStage?.();
+      if (scrollStage) delete scrollStage.dataset.active;
+    });
     });
     return () => cleanups.forEach((cleanup) => cleanup());
   });

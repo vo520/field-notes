@@ -16,7 +16,7 @@ export function initHeroParallax(): () => void {
 
   // 读阶段取滚动位置，写阶段才改 transform；走全站共享调度器避免重复布局
   let offset = 0;
-  return onScrollFrame({
+  const stopFrames = onScrollFrame({
     read: () => {
       const y = Math.min(window.scrollY, window.innerHeight * 1.2);
       offset = y * 0.12;
@@ -25,6 +25,11 @@ export function initHeroParallax(): () => void {
       copy.style.transform = `translateY(${offset.toFixed(1)}px)`;
     },
   });
+  return () => {
+    stopFrames();
+    // 偏好中途切到 reduce 时清掉最后一帧留下的位移
+    copy.style.transform = '';
+  };
 }
 
 /** 数字递增：只对标记元素生效，SSR 仍输出真实值，脚本进入视口时才从 0 递增。 */
@@ -107,6 +112,30 @@ export function initReveal(): () => void {
 }
 
 export function initScrollEffects(): () => void {
-  const cleanups = [initHeroParallax(), initCountUp(), initReveal()];
-  return () => cleanups.forEach((cleanup) => cleanup());
+  const query = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+  let cleanups = [initHeroParallax(), initCountUp(), initReveal()];
+
+  const onMotionChange = () => {
+    // CSS 媒体查询会即时生效，JS 驱动的效果必须同步停下并清掉残留状态
+    cleanups.forEach((cleanup) => cleanup());
+    document.querySelectorAll<HTMLElement>('[data-project-count]').forEach((node) => {
+      const value = node.dataset.projectCount;
+      if (value) node.textContent = value;
+    });
+    document.querySelectorAll<HTMLElement>('[data-reveal].is-reveal-pending')
+      .forEach((node) => node.classList.add('is-reveal-in'));
+    cleanups = [initHeroParallax(), initCountUp(), initReveal()];
+  };
+  if (query && typeof query.addEventListener === 'function') {
+    query.addEventListener('change', onMotionChange);
+  }
+
+  return () => {
+    if (query && typeof query.removeEventListener === 'function') {
+      query.removeEventListener('change', onMotionChange);
+    }
+    cleanups.forEach((cleanup) => cleanup());
+  };
 }

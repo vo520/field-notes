@@ -61,17 +61,14 @@ const enabled = projects.length > 1;
   import { registerPageInit } from '../lib/page-lifecycle';
 
   registerPageInit(async () => {
-    if (!document.querySelector('[data-scroll-gallery]')) return;
-    const { canUseStickyMotion, clamp01, easeOutQuad, observeStageProgress } = await import('../lib/stage-progress');
-    if (!canUseStickyMotion()) return;
     const root = document.querySelector<HTMLElement>('[data-scroll-gallery]');
     if (!root) return;
-
     const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-panel]'));
     const dots = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-dot]'));
     if (panels.length < 2) return;
 
-    root.dataset.active = '1';
+    const { canUseStickyMotion, clamp01, easeOutQuad, observeStageProgress } = await import('../lib/stage-progress');
+    let stopStage: (() => void) | null = null;
     let current = 0;
 
     // 单个面板内的 0~1 局部进度驱动镜头推近与文案位移，模拟 x500 的 scrub 时间线
@@ -91,8 +88,34 @@ const enabled = projects.length > 1;
       dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
     };
 
-    panels[0]?.classList.add('is-current');
-    return observeStageProgress(root, apply);
+    // 偏好中途切换时整体启停：清掉 data-active 与内联进度，回到静态面板
+    const configure = () => {
+      stopStage?.();
+      stopStage = null;
+      delete root.dataset.active;
+      root.style.removeProperty('--gallery-progress');
+      panels.forEach((panel) => {
+        panel.classList.remove('is-current');
+        panel.style.removeProperty('--panel-local');
+      });
+      dots.forEach((dot) => dot.classList.remove('active'));
+      if (!canUseStickyMotion()) return;
+
+      root.dataset.active = '1';
+      current = 0;
+      panels[0]?.classList.add('is-current');
+      stopStage = observeStageProgress(root, apply);
+    };
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = () => configure();
+
+    configure();
+    motionQuery.addEventListener('change', onMotionChange);
+    return () => {
+      motionQuery.removeEventListener('change', onMotionChange);
+      stopStage?.();
+      delete root.dataset.active;
+    };
   });
 </script>
 
