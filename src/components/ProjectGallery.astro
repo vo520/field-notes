@@ -291,7 +291,9 @@ const total = projects.length;
     gap: 8px;
     align-items: center;
     margin-bottom: 10px;
-    padding: 0 0 6px;
+    /* overflow-x:auto 会把 overflow-y 的 visible 计算成 auto，向上/向下的
+       2px outline + 3px offset 会被裁掉；上下各留 6px 保住键盘焦点环 */
+    padding: 6px 0;
     scrollbar-width: thin;
     /* 端点由脚本归零；未滚到端点时遮住半颗胶囊，明确「还能往这边滑」 */
     -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left),

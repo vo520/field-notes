@@ -175,10 +175,23 @@ const items: SectionLink[] = sections
     pointer-events: none;
   }
 
-  .toc--aside li:hover .toc-anchor-copy,
   .toc-anchor-copy:focus-visible {
     opacity: 1;
     pointer-events: auto;
+  }
+  /* 触屏没有可靠的 hover：粘滞态会让按钮常驻遮挡目录，不触发 hover 时又完全找不到。
+     有 hover 能力时才用悬停显形，粗指针设备直接常驻。 */
+  @media (hover: hover) {
+    .toc--aside li:hover .toc-anchor-copy {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (pointer: coarse) {
+    .toc-anchor-copy {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
   .toc-anchor-copy:hover { color: var(--ink-strong); background: var(--accent-soft); }
 

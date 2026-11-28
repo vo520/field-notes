@@ -555,7 +555,9 @@ describe('static site build', () => {
       expect(scripts).toContain('--screenshot-progress');
       // 目录 scroll spy 使用 getBoundingClientRect 而非 offsetTop，避免嵌套标题定位错误
       expect(article).toContain('data-toc-link');
-      expect(article).toMatch(/aria-current.{0,6}location/);
+      // aria-current 由 scroll spy 在运行时写入；脚本已被 Astro 提取到外部 bundle，
+      // 不能在 SSR 的 HTML 里找，否则组件化后必然误报。
+      expect(scripts).toMatch(/aria-current.{0,30}location/);
     });
 
   });

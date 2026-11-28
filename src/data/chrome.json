@@ -11,7 +11,8 @@
     "lightLabel": "浅色",
     "darkLabel": "深色",
     "switchToDark": "切换到深色模式",
-    "switchToLight": "切换到浅色模式"
+    "switchToLight": "切换到浅色模式",
+    "statusTemplate": "已切换到{theme}模式"
   },
   "ui": {
     "skipLink": "跳到正文",

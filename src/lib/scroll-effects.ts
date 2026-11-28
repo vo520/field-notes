@@ -125,7 +125,12 @@ export function initScrollEffects(): () => void {
       if (value) node.textContent = value;
     });
     document.querySelectorAll<HTMLElement>('[data-reveal].is-reveal-pending')
-      .forEach((node) => node.classList.add('is-reveal-in'));
+      .forEach((node) => {
+        // 只补 is-reveal-in 会留下 pending 状态：切回非减动效时 initReveal
+        // 会把它当成「未入场」重新观察，已看过的区块又挂一次动画。
+        node.classList.remove('is-reveal-pending');
+        node.classList.add('is-reveal-in');
+      });
     cleanups = [initHeroParallax(), initCountUp(), initReveal()];
   };
   if (query && typeof query.addEventListener === 'function') {

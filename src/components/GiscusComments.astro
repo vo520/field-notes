@@ -43,9 +43,11 @@ const config = resolveGiscusConfig(import.meta.env);
     data-mapping={mapping}
     data-term={term}
     data-giscus-theme={resolveGiscusTheme('light')}
-    aria-live="polite"
   >
-    <p class="giscus-loading" data-giscus-status>{copy.loading}</p>
+    {/* live 区域只覆盖这一句加载提示；整块挂载容器设为 aria-live 会把
+        giscus 注入的 iframe 和错误块整棵子树都塞进播报队列，且与下面的
+        role="alert" 重复播报同一条错误。 */}
+    <p class="giscus-loading" data-giscus-status role="status">{copy.loading}</p>
     <noscript>
       <p class="giscus-loading">{copy.intro}</p>
       <a href={`https://github.com/${config.repo}/discussions`} target="_blank" rel="noopener noreferrer">GitHub Discussions ↗</a>

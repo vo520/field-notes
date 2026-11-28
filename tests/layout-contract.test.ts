@@ -1166,7 +1166,7 @@ describe('light monochrome layout', () => {
     const archive = read('src/pages/archive/index.astro');
     const globalCss = read('src/styles/global.css');
 
-    expect(comments).toContain('aria-live="polite"');
+    expect(comments).toContain('data-giscus-status role="status"');
     expect(comments).toContain('<noscript>');
     expect(comments).toContain('https://github.com/${config.repo}/discussions');
     expect(comments).toContain("message.setAttribute('role', 'alert');");
@@ -1221,6 +1221,7 @@ describe('light monochrome layout', () => {
     expect(effects).toContain("query.addEventListener('change', onMotionChange)");
     expect(effects).toContain("query.removeEventListener('change', onMotionChange)");
     expect(effects).toContain('node.textContent = value');
+    expect(effects).toContain("node.classList.remove('is-reveal-pending')");
     expect(screenshots).toContain("window.matchMedia('(prefers-reduced-motion: reduce)')");
     expect(screenshots).toContain("motionQuery.addEventListener('change', onMotionChange)");
     expect(screenshots).toContain('delete scrollStage.dataset.active');
@@ -1241,6 +1242,32 @@ describe('light monochrome layout', () => {
     expect(admin).toContain('border-color: Highlight !important');
     expect(sw).toContain("const CRITICAL_SHELL = ['/', '/404.html']");
     expect(sw).toMatch(/install[\s\S]*?missingCritical\.length > 0[\s\S]*?skipWaiting/);
+  });
+
+  it('keeps focus rings visible and live regions narrowly scoped', () => {
+    const gallery = read('src/components/ProjectGallery.astro');
+    const toc = read('src/components/TableOfContents.astro');
+    const comments = read('src/components/GiscusComments.astro');
+    const theme = read('src/components/ThemeToggle.astro');
+    const chrome = read('src/data/chrome.json');
+    const schema = read('src/lib/site-schema.ts');
+    const cms = read('public/admin/config.yml');
+
+    // overflow-x:auto 会把纵向 visible 计算成 auto，必须显式留出 outline 空间
+    expect(gallery).toContain('padding: 6px 0;');
+    // 触屏没有可靠 hover，复制按钮不能只在 li:hover 下显形
+    expect(toc).toMatch(/@media \(hover: hover\)[\s\S]*?\.toc--aside li:hover \.toc-anchor-copy/);
+    expect(toc).toMatch(/@media \(pointer: coarse\)[\s\S]*?\.toc-anchor-copy/);
+    // 评论区只在加载提示上播报，错误由 role=alert 独占，避免整棵子树重复播报
+    expect(comments).not.toContain('aria-live="polite"');
+    expect(comments).toContain('data-giscus-status role="status"');
+    // 命令面板/快捷键切换主题时焦点已归还，必须由独立播报节点确认结果
+    expect(theme).toContain('data-theme-announcer role="status" aria-live="polite" aria-atomic="true"');
+    expect(theme).toContain("statusTemplate.replace('{theme}'");
+    expect(theme).toContain('if (persist) {');
+    expect(chrome).toContain('"statusTemplate": "已切换到{theme}模式"');
+    expect(schema).toContain("statusTemplate: template('{theme}')");
+    expect(cms).toContain('{ name: statusTemplate');
   });
 
   it('keeps every responsive breakpoint on the shared 480/640/768/1024 scale', () => {

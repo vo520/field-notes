@@ -94,6 +94,7 @@ export const siteSchema = z.object({
     darkLabel: text,
     switchToDark: text,
     switchToLight: text,
+    statusTemplate: template('{theme}'),
   }),
   ui: z.object({
     skipLink: text,

@@ -137,6 +137,7 @@ collections:
               - { name: darkLabel, label: 深色模式文案, widget: string }
               - { name: switchToDark, label: 切换到深色提示, widget: string }
               - { name: switchToLight, label: 切换到浅色提示, widget: string }
+              - { name: statusTemplate, label: 切换状态播报模板, widget: string, pattern: ['\{theme\}', '必须包含 {theme} 占位符'], hint: '必须包含 {theme}' }
           - name: ui
             label: 通用控件文案
             widget: object
