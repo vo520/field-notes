@@ -676,6 +676,12 @@ describe('light monochrome layout', () => {
     // 打印样式隐藏全部浮层装饰
     expect(globalCss).toContain('@media print');
     expect(globalCss).toContain('.back-to-top');
+
+    // 窄屏上返回顶部固定在右下角，正文会从下方滚过：
+    // 实心背景会整块盖住表格内容，必须用磨砂半透明
+    const backToTop = read('src/components/BackToTop.astro');
+    expect(backToTop).toMatch(/@media \(max-width: 768px\) \{[\s\S]*?\.back-to-top \{[\s\S]*?background: color-mix\(in srgb, var\(--surface\) 82%, transparent\);/);
+    expect(backToTop).toContain('backdrop-filter: blur(8px);');
   });
 
   it('keeps dark secondary text above the AA contrast floor and drops unused tokens', () => {

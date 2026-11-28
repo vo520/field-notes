@@ -127,4 +127,15 @@ import { siteConfig } from '../config/site';
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+
+  /* 窄屏上按钮固定在右下角，正文（表格、代码块）会从下方滚过。
+     实心背景会整块盖住内容，改成与其它浮层一致的磨砂半透明，遮挡时仍能看清底下的字。 */
+  @media (max-width: 768px) {
+    .back-to-top {
+      background: color-mix(in srgb, var(--surface) 82%, transparent);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: var(--shadow-float);
+    }
+  }
 </style>
