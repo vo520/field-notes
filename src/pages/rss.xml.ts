@@ -4,6 +4,16 @@ import { getCollection } from 'astro:content';
 import { siteConfig } from '../config/site';
 import { isVisibleEntry, sortByPublishedAt } from '../lib/content';
 
+/**
+ * 订阅器没有主题切换，Shiki 双主题高对比度方案里内联的暗色变量
+ * （--shiki-dark / --shiki-dark-bg）在 RSS 里是纯冗余，
+ * 却占掉全文输出的近两成体积，统一剥掉。
+ */
+const stripDarkTokens = (html: string): string =>
+  html
+    .replace(/--shiki-dark:[^;"']+;?/g, '')
+    .replace(/--shiki-dark-bg:[^;"']+;?/g, '');
+
 export async function GET(context: { site?: URL }) {
   const articles = sortByPublishedAt(
     (await getCollection('articles')).filter((entry) => isVisibleEntry(entry, import.meta.env.PROD)),
@@ -23,6 +33,9 @@ export async function GET(context: { site?: URL }) {
     site,
     customData: [
       '<language>zh-CN</language>',
+      // 声明自身地址：部分阅读器据此识别订阅源，避免把每条 item 当成独立源。
+      // @astrojs/rss 不会自动补 xmlns:atom，必须自己声明，否则 XML 解析器会报错。
+      `<atom:link xmlns:atom="http://www.w3.org/2005/Atom" href="${site.origin}/rss.xml" rel="self" type="application/rss+xml" />`,
       lastBuildDate ? `<lastBuildDate>${lastBuildDate.toUTCString()}</lastBuildDate>` : '',
     ].join(''),
     items: articles.map((article) => ({
@@ -35,7 +48,7 @@ export async function GET(context: { site?: URL }) {
       categories: article.data.tags,
       // 全文输出：glob loader 构建期已把 markdown 编译成 HTML（entry.rendered.html），
       // 经 content:encoded 进入订阅器；个别条目渲染缺失时回退摘要，不出空标签
-      ...(article.rendered?.html ? { content: article.rendered.html } : {}),
+      ...(article.rendered?.html ? { content: stripDarkTokens(article.rendered.html) } : {}),
     })),
   });
 }

@@ -696,6 +696,24 @@ describe('static site build', () => {
       }
     });
 
+    it('keeps the archive page on the same publication ordering as the rest of the site', () => {
+      const archive = readFileSync('dist/archive/index.html', 'utf8');
+      const order = [...archive.matchAll(/href="\/articles\/([a-z0-9-]+)\/"/g)].map((match) => match[1]!);
+
+      // 全站唯一排序口径是 sortByPublishedAt：发布日期降序，同日按 id 升序。
+      // 归档页自己写 sort 会让「按时间找文章」时与其它页顺序对不上。
+      const dated = visibleMarkdownSlugs('src/content/articles').map((slug) => {
+        const frontmatter = readMarkdownFrontmatter(join('src/content/articles', `${slug}.md`));
+        return { slug, publishedAt: String(frontmatter.publishedAt ?? '') };
+      });
+      const expected = [...dated].sort((left, right) => {
+        const diff = right.publishedAt.localeCompare(left.publishedAt);
+        return diff !== 0 ? diff : left.slug.localeCompare(right.slug);
+      }).map((item) => item.slug);
+
+      expect(order).toEqual(expected);
+    });
+
     it('builds search, feeds, sitemap, and about outputs', () => {
       expect(existsSync('dist/search/index.html')).toBe(true);
       expect(existsSync('dist/about/index.html')).toBe(true);
@@ -718,6 +736,11 @@ describe('static site build', () => {
       // 作者来自后台，改姓名后订阅侧必须同步；标题则由 rssTitleTemplate 控制而非 site.title
       expect(rss).toContain(`<author>${siteData.author.name}</author>`);
       expect(rss).toContain('<lastBuildDate>');
+      // 订阅器没有主题切换，Shiki 的暗色变量在 RSS 里是纯冗余
+      expect(rss).not.toContain('--shiki-dark:');
+      // 声明订阅源自身地址，部分阅读器据此识别订阅源
+      expect(rss).toContain('atom:link');
+      expect(rss).toContain('xmlns:atom="http://www.w3.org/2005/Atom"');
       expect(rss).not.toContain('field-notes.pages.dev');
       // 条目数必须与生产构建可见的文章数一致（草稿不入 RSS）
       expect(rss.match(/<item>/g) ?? []).toHaveLength(visibleMarkdownSlugs('src/content/articles').length);
@@ -739,6 +762,14 @@ describe('static site build', () => {
       expect(sitemap).toContain('/tags/');
       expect(sitemap).not.toContain('/search/');
       expect(sitemap).not.toContain('/admin/');
+      // noindex 的页面不能同时出现在 sitemap 里，否则是自相矛盾的抓取信号
+      expect(sitemap).not.toContain('/bookmarks/');
+      // 内容页必须带 lastmod，搜索引擎据此判断更新频率
+      const contentUrls = (sitemap.match(/<url>[\s\S]*?<\/url>/g) ?? []);
+      const withLastmod = contentUrls.filter((item) => item.includes('<lastmod>'));
+      expect(withLastmod.length).toBe(
+        visibleMarkdownSlugs('src/content/articles').length + visibleMarkdownSlugs('src/content/projects').length,
+      );
 
       const pagefindEntry = readFileSync('dist/pagefind/pagefind-entry.json', 'utf8');
       // 索引页数随内容增减，按实际带 data-pagefind-body 的页面数校验，避免每次增删文章都要改死数字

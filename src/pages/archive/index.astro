@@ -4,7 +4,7 @@ import { getCollection } from 'astro:content';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import SectionHeading from '../../components/SectionHeading.astro';
 import { siteConfig } from '../../config/site';
-import { isVisibleEntry } from '../../lib/content';
+import { isVisibleEntry, sortByPublishedAt } from '../../lib/content';
 import { formatArchiveDate } from '../../lib/date';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
@@ -18,15 +18,17 @@ type Article = {
 };
 
 const raw = await getCollection('articles');
-const articles: Article[] = raw
-  .filter((entry) => isVisibleEntry(entry, import.meta.env.PROD))
-  .map((entry) => ({
-    title: entry.data.title,
-    id: entry.id,
-    publishedAt: new Date(entry.data.publishedAt),
-    description: entry.data.description,
-  }))
-  .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+// 同日文章必须与 /articles/ 列表页顺序一致：
+// 全站只有 sortByPublishedAt 一个排序口径（发布日期相同再按 id 排序），
+// 归档页自己写 sort 会让「按时间找文章」时两页顺序对不上。
+const articles: Article[] = sortByPublishedAt(
+  raw.filter((entry) => isVisibleEntry(entry, import.meta.env.PROD)),
+).map((entry) => ({
+  title: entry.data.title,
+  id: entry.id,
+  publishedAt: new Date(entry.data.publishedAt),
+  description: entry.data.description,
+}));
 
 // 年 → 月 → 文章 分组
 type Month = { label: string; slug: string; items: Article[] };
