@@ -11,8 +11,9 @@ export default defineConfig({
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   markdown: {
     shikiConfig: {
-      // 暗黑模式默认 one-dark-pro；浅模式 github-light
-      themes: { light: 'github-light', dark: 'one-dark-pro' },
+      // 高对比度主题：默认的 github-light / one-dark-pro 里橙、绿、红等 token
+      // 只有 3.2:1~4.4:1，达不到 WCAG AA 小字 4.5:1；换成官方 HC 版本。
+      themes: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' },
       wrap: true,
     },
     // 注：新 Markdown 处理器下 rehypePlugins 需额外安装 @astrojs/markdown-remark，

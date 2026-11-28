@@ -38,7 +38,8 @@
   --ink: #282828;
   --ink-strong: #000000;
   --muted: #666666;
-  --muted-weak: #6f6f6f;
+  /* #6f6f6f 在白底上只有 4.49:1，差 0.01 达不到 WCAG AA 小字 4.5:1 */
+  --muted-weak: #6b6b6b;
   --accent: #000000;
   --accent-strong: #000000;
   --accent-soft: rgba(0, 0, 0, 0.06);

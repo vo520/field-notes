@@ -758,11 +758,20 @@ describe('light monochrome layout', () => {
     expect(backToTop).toContain('!(narrowScreen.matches && nearEnd)');
   });
 
-  it('keeps dark secondary text above the AA contrast floor and drops unused tokens', () => {
+  it('keeps secondary text above the AA contrast floor in both themes and drops unused tokens', () => {
     const globalCss = read('src/styles/global.css');
-    // --muted-weak 用在 #232323 的软背景上；#808080 约 4:1，小字不达标。
+    // 深色：--muted-weak 用在 #232323 的软背景上；#808080 约 4:1，小字不达标。
     expect(globalCss).toContain('--muted-weak: #9a9a9a');
     expect(globalCss).not.toContain('--muted-weak: #808080');
+    // 浅色：#6f6f6f 在白底上只有 4.49:1，差 0.01 达不到小字 4.5:1。
+    expect(globalCss).toContain('--muted-weak: #6b6b6b');
+    expect(globalCss).not.toContain('--muted-weak: #6f6f6f');
+    // Shiki 默认的 github-light / one-dark-pro 里橙绿红 token 只有 3.2:1~4.4:1；
+    // 代码块必须用官方 high-contrast 主题才能让所有 token 达到 AA。
+    const config = read('astro.config.mjs');
+    expect(config).toContain("light: 'github-light-high-contrast'");
+    expect(config).toContain("dark: 'github-dark-high-contrast'");
+    expect(config).not.toContain("'one-dark-pro'");
     // 全站没有 var(--space-*) / var(--glow) 引用，两套主题各留一份只会增加噪音。
     expect(globalCss).not.toContain('--space-0');
     expect(globalCss).not.toContain('--glow');
