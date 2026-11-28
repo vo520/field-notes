@@ -24,6 +24,7 @@
     "filterShort": "15 分钟内",
     "filterLong": "15 分钟以上",
     "filterStatusTemplate": "显示 {count} / {total} 篇",
+    "filterEmptyText": "没有符合条件的文章，试试清空筛选条件。",
     "levelLabels": {
       "intro": "入门概览",
       "deep": "深度拆解",

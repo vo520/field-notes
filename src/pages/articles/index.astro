@@ -134,6 +134,8 @@ const tagOptions = groupBySlug(articles, (article) => article.data.tags)
         .replace('{count}', String(articles.length))
         .replace('{total}', String(articles.length))}
     </p>
+    {/* 筛选到 0 条时给出明确出口，避免用户面对一片空白不知如何恢复 */}
+    <p class="filter-empty" data-filter-empty hidden>{copy.filterEmptyText}</p>
 
     {series.map((group, groupIndex) => (
       <section class="series-block" aria-labelledby={`series-${group.key}`} data-reveal style={`--reveal-delay: ${groupIndex * 60}ms`}>
@@ -204,6 +206,7 @@ const tagOptions = groupBySlug(articles, (article) => article.data.tags)
     const items = Array.from(document.querySelectorAll<HTMLElement>('[data-filter-item]'));
     const sections = Array.from(document.querySelectorAll<HTMLDetailsElement>('[data-chapter-section]'));
     const status = document.querySelector<HTMLElement>('[data-filter-status]');
+    const empty = document.querySelector<HTMLElement>('[data-filter-empty]');
     if (!root || items.length === 0) return;
 
     const state = { chapter: 'all', level: 'all', duration: 'all', tag: 'all' };
@@ -236,6 +239,8 @@ const tagOptions = groupBySlug(articles, (article) => article.data.tags)
           .replace('{count}', String(visible))
           .replace('{total}', String(items.length));
       }
+      // 全部被筛掉时给出提示：否则页面只剩一块空白，用户不知道该改哪个条件
+      if (empty) empty.hidden = visible > 0;
     };
 
     for (const button of buttons) {
@@ -363,6 +368,16 @@ const tagOptions = groupBySlug(articles, (article) => article.data.tags)
     font-size: 0.78rem;
   }
   .filter-status { margin: 12px 0 0; color: var(--muted); font-size: 0.8rem; }
+
+  /* 筛选到 0 条时的提示：与项目列表的 .project-empty 保持同一套视觉 */
+  .filter-empty {
+    margin: 28px 0 0;
+    padding: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: var(--muted);
+    text-align: center;
+  }
 
   /* 触屏上筛选胶囊/下拉是主要操作入口，36px 命中区偏小，按全站规范抬到 44px */
   @media (pointer: coarse) {

@@ -200,11 +200,12 @@ describe('后台到前端的数据契约', () => {
 
   it('文章列表的阅读路径、筛选与标签分层都接到后台文案', () => {
     const copy = JSON.parse(read('src/data/articles.json')) as {
-      articlesPage: { pathTitle: string; filterAriaLabel: string; filterStatusTemplate: string };
+      articlesPage: { pathTitle: string; filterAriaLabel: string; filterStatusTemplate: string; filterEmptyText: string };
       tagsPage: { primaryTitle: string; otherTitle: string; primaryMinCount: number };
     };
     expect(copy.articlesPage.pathTitle).toBeTruthy();
     expect(copy.articlesPage.filterStatusTemplate).toContain('{count}');
+    expect(copy.articlesPage.filterEmptyText.length).toBeGreaterThan(0);
     expect(copy.tagsPage.primaryMinCount).toBeGreaterThan(0);
 
     const index = read('src/pages/articles/index.astro');
@@ -228,6 +229,13 @@ describe('后台到前端的数据契约', () => {
       expect(reset, `阅读路径跳转未复位 ${kind}`).toContain(`'${kind}'`);
     }
     expect(reset).toContain("select.value = 'all'");
+
+    // 多维筛选能筛出 0 条（如 tag=表单 + chapter=foundation），此时章节全隐藏、
+    // 状态栏显示「显示 0 / N 篇」，必须给出空态提示，否则页面只剩一片空白。
+    expect(index).toContain('data-filter-empty');
+    expect(index, '空态显隐必须跟随可见数，而不是筛选状态').toContain('empty.hidden = visible > 0');
+    expect(index).toContain('copy.filterEmptyText');
+    expect(read('public/admin/config.yml'), 'CMS 缺少空态文案字段').toContain('name: filterEmptyText');
 
     const tags = read('src/pages/tags/index.astro');
     expect(tags).toContain('copy.primaryMinCount');

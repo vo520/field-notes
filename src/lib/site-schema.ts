@@ -478,6 +478,7 @@ export const siteSchema = z.object({
     filterShort: text,
     filterLong: text,
     filterStatusTemplate: template('{count}', '{total}'),
+    filterEmptyText: text,
     levelLabels: z.object({ intro: text, deep: text, practice: text }),
     // 阅读章节顺序即列表展示顺序；slug 是文章 chapter 的匹配键，改动会让已有文章落到未分组
     chapters: z.array(z.object({

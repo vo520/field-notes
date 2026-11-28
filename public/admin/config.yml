@@ -469,6 +469,7 @@ collections:
               - { name: filterShort, label: 短篇筛选项文案, widget: string, hint: '15 分钟以内，具体阈值由前端写死' }
               - { name: filterLong, label: 长篇筛选项文案, widget: string, hint: '15 分钟以上，与短篇互补' }
               - { name: filterStatusTemplate, label: 筛选结果模板, widget: string, pattern: ['^(?=[\s\S]*\{count\})(?=[\s\S]*\{total\})', '必须包含 {count} 与 {total} 占位符'], hint: '必须包含 {count} 与 {total}' }
+              - { name: filterEmptyText, label: 筛选空态文案, widget: string, hint: '筛选后无文章时显示' }
               - name: levelLabels
                 label: 内容深度文案
                 widget: object
