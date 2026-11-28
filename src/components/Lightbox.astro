@@ -86,13 +86,21 @@ const copy = siteConfig.ui.lightbox;
       if (event.target === dialog) dialog.close();
     };
 
-    // 关闭后把焦点还给触发图片：<img> 不可聚焦，这里给一个临时 tabindex 让它接住焦点
+    // 关闭后把焦点还给触发图片：<img> 默认不可聚焦，这里加 tabindex="-1" 让它接住焦点。
+    // 两个坑都要避开：
+    // 1) 归还动作不能放在 close 事件里同步执行——原生 dialog 在 close 事件之后才做自己的
+    //    焦点归位，会把这里设好的焦点覆盖掉，推迟到下一帧再接管；
+    // 2) tabindex 一旦移除，焦点会立刻掉回 body（浏览器认为元素重新变为不可聚焦），
+    //    所以这里保留 tabindex="-1"——它不进入 Tab 顺序，只允许程序聚焦，
+    //    键盘用户仍能用 Shift+Tab 或方向键正常离开。
     const onClose = () => {
       const trigger = lastTrigger;
       if (!trigger?.isConnected) return;
-      if (!trigger.hasAttribute('tabindex')) trigger.setAttribute('tabindex', '-1');
-      trigger.focus({ preventScroll: true });
-      trigger.removeAttribute('tabindex');
+      requestAnimationFrame(() => {
+        if (!trigger.isConnected) return;
+        trigger.setAttribute('tabindex', '-1');
+        trigger.focus({ preventScroll: true });
+      });
     };
 
     const onDialogKeydown = (event: KeyboardEvent) => {

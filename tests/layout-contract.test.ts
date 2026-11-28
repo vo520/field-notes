@@ -465,6 +465,11 @@ describe('light monochrome layout', () => {
     expect(palette).toContain('lastTrigger');
     expect(palette).toContain("dialog.addEventListener('close'");
 
+    // 灯箱归还焦点要晚一帧：原生 dialog 在 close 事件之后才做自己的焦点归位，
+    // 同步 focus 会被覆盖；tabindex 也不能移除，否则焦点立刻掉回 body
+    expect(lightbox).toMatch(/const onClose = \(\) => \{[\s\S]*?requestAnimationFrame\(\(\) => \{[\s\S]*?setAttribute\('tabindex', '-1'\)/);
+    expect(lightbox).not.toMatch(/trigger\.removeAttribute\('tabindex'\)/);
+
     // 搜索高亮跳转前先停惯性滚轮，否则会被衰减中的 instant 写入覆盖
     // （helper 提出来后，halt 位于 scrollToHit 内，jumpToHit 调用它）
     expect(prose).toMatch(/const scrollToHit = \(index: number, behavior: ScrollBehavior\) => \{[\s\S]*?smoothScroll\.halt\(\)/);
