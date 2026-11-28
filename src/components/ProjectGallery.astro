@@ -123,8 +123,9 @@ const total = projects.length;
   )}
 
   <div id="project-gallery" class="project-gallery" data-project-gallery>
-    {orderedProjects.map((project) => {
+    {orderedProjects.map((project, index) => {
       const articleCount = articleCountByProject.get(project.id) ?? 0;
+      // 首行两列都在首屏视口内，两张都该 eager；只给第一张会让同屏第二张继续等
       return (
         <ProjectCard
           href={`/projects/${project.id}/`}
@@ -144,6 +145,7 @@ const total = projects.length;
           articleCount={articleCount}
           articleCountTemplate={filters.articleCountTemplate}
           seriesCta={filters.seriesCta}
+          priority={index < 2}
         />
       );
     })}

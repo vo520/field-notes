@@ -369,6 +369,18 @@ describe('project publishing rules', () => {
       expect(card).toMatch(/\.project-card\[hidden\] \{[^}]*display: none;/);
     });
 
+    it('loads the first row of project covers eagerly to avoid delaying LCP', () => {
+      const card = readFileSync('src/components/ProjectCard.astro', 'utf8');
+      const gallery = readFileSync('src/components/ProjectGallery.astro', 'utf8');
+
+      // 首屏封面用 lazy 会推迟 LCP：浏览器要等布局算完才发请求
+      expect(card).toContain("loading={priority ? 'eager' : 'lazy'}");
+      expect(card).toContain("fetchpriority={priority ? 'high' : 'auto'}");
+      expect(card).toContain('priority?: boolean | undefined;');
+      // 桌面是两列网格，首行两张都在视口内，两张都要 eager
+      expect(gallery).toContain('priority={index < 2}');
+    });
+
     it('keeps product descriptions readable instead of truncating them to one line', () => {
       const card = readFileSync('src/components/ProjectCard.astro', 'utf8');
       const descriptionRule = card.match(/\.project-card__description\s*\{([^}]*)\}/)?.[1] ?? '';

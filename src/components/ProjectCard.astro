@@ -29,6 +29,8 @@ interface Props {
   articleCount?: number | undefined;
   articleCountTemplate?: string | undefined;
   seriesCta?: string | undefined;
+  /** 首屏封面：改用 eager + fetchpriority=high，避免懒加载推迟 LCP */
+  priority?: boolean | undefined;
 }
 
 const {
@@ -49,6 +51,7 @@ const {
   articleCount = 0,
   articleCountTemplate,
   seriesCta,
+  priority = false,
 } = Astro.props;
 const repositoryCount = repositories?.length || 1;
 const copy = siteConfig.ui.projectCard;
@@ -76,7 +79,10 @@ const showSeries = articleCount > 0 && Boolean(articleCountTemplate && seriesCta
         alt={screenshot
           ? `${title} 实际界面截图`
           : siteConfig.projectPage.coverAltTemplate.replace('{title}', title)}
-        width="1440" height="900" loading="lazy" decoding="async"
+        width="1440" height="900"
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchpriority={priority ? 'high' : 'auto'}
       />
     </a>
   )}
