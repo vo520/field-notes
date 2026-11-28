@@ -32,7 +32,9 @@ const copy = siteConfig.themeToggle;
 
 <script is:inline>
   (() => {
-    const toggle = document.currentScript?.previousElementSibling;
+    // 不能用 previousElementSibling：播报节点排在按钮之后，取到的是播报 span，
+    // 它没有 data-aria-* 属性，setAttribute 会写入字符串 "undefined"。
+    const toggle = document.querySelector('[data-theme-toggle]');
     if (!toggle) return;
     const label = toggle.querySelector('[data-theme-label]');
     const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';

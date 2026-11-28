@@ -220,7 +220,7 @@ const total = projects.length;
       applyFilter();
       // 分类写回 URL 保留深链能力；其它维度仅当前视图生效
       if (kind === 'category') {
-        window.history.replaceState({}, '', getProjectCategoryUrl(window.location.href, parseProjectCategory(value)));
+        window.history.replaceState(window.history.state ?? {}, '', getProjectCategoryUrl(window.location.href, parseProjectCategory(value)));
       }
     };
 
@@ -239,7 +239,7 @@ const total = projects.length;
       active.tech = 'all';
       keyword = '';
       if (search) search.value = '';
-      window.history.replaceState({}, '', getProjectCategoryUrl(window.location.href, ALL_PROJECT_CATEGORIES));
+      window.history.replaceState(window.history.state ?? {}, '', getProjectCategoryUrl(window.location.href, ALL_PROJECT_CATEGORIES));
       applyFilter();
       smoothScroll.halt();
     });

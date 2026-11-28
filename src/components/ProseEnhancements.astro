@@ -45,12 +45,22 @@ const highlight = siteConfig.ui.searchHighlight;
   const announcer = document.querySelector<HTMLElement>('[data-copy-announcer]');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let announceTimer = 0;
+  // 页面被替换后，残留定时器仍会写入已卸载的 DOM（按钮文案复位、分享兜底写剪贴板）。
+  // 统一登记，cleanup 时一次性清空。
+  const timers = new Set<number>();
+  // 页面被替换后不再执行异步回调的后续动作
+  let disposed = false;
+  const later = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => { timers.delete(id); fn(); }, ms);
+    timers.add(id);
+    return id;
+  };
   // 同一文案连续写入 live region 时多数读屏不会重播；先清空再写，保证每次操作都有反馈
   const announce = (text: string) => {
     if (!announcer) return;
     window.clearTimeout(announceTimer);
     announcer.textContent = '';
-    announceTimer = window.setTimeout(() => { announcer.textContent = text; }, 0);
+    announceTimer = later(() => { announcer.textContent = text; }, 0);
   };
 
   // —— 外链加固：站外链接统一 target=_blank + rel=noopener noreferrer ——
@@ -129,7 +139,7 @@ const highlight = siteConfig.ui.searchHighlight;
       const url = anchor
         ? new URL(`#${anchor}`, window.location.href).href
         : window.location.href;
-      const restore = () => { resetTimer = window.setTimeout(() => { setLabel(labelFor()); }, 1600); };
+      const restore = () => { resetTimer = later(() => { setLabel(labelFor()); }, 1600); };
       // Web Share 优先：移动端唤起系统分享面板，失败或不可用回退复制链接
       if (!anchor && supportsShare) {
         // 部分桌面 Chrome 暴露 navigator.share 但调用后既不 resolve 也不 reject，
@@ -146,15 +156,18 @@ const highlight = siteConfig.ui.searchHighlight;
               }
               resolve('unavailable');
             });
-          shareTimer = window.setTimeout(() => resolve('unavailable'), 2500);
+          shareTimer = later(() => resolve('unavailable'), 2500);
         });
         const outcome = await shareResult;
         window.clearTimeout(shareTimer);
+        timers.delete(shareTimer);
         if (outcome === 'shared') {
           announce(shareLabels.announceCopied);
           return;
         }
         if (outcome === 'cancelled') return;
+        // 页面已卸载时不要再往剪贴板写旧页面的地址
+        if (disposed) return;
       }
       try {
         await navigator.clipboard.writeText(url);
@@ -198,11 +211,13 @@ const highlight = siteConfig.ui.searchHighlight;
     const raw = sessionStorage.getItem('search-highlight');
     if (raw) {
       sessionStorage.removeItem('search-highlight');
-      const parsed = JSON.parse(raw) as { query?: string; at?: number };
+      const parsed = JSON.parse(raw) as { query?: string; at?: number; href?: string };
       const query = typeof parsed.query === 'string' ? parsed.query.trim() : '';
       const fresh = typeof parsed.at === 'number' && Date.now() - parsed.at < 30_000;
+      // 只有搜索结果指向的那一页才高亮：状态带目标路径，避免跨页误伤
+      const sameTarget = !parsed.href || parsed.href === window.location.pathname;
       const prose = document.querySelector('.prose');
-      if (query && fresh && prose) {
+      if (query && fresh && sameTarget && prose) {
         const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
         const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
           // 代码块与已有标记内不再高亮，避免嵌套破坏结构
@@ -291,16 +306,17 @@ const highlight = siteConfig.ui.searchHighlight;
     button.addEventListener('click', async () => {
       // 每次点击先撤销上一次的复位定时器，避免旧定时器覆盖最新结果
       window.clearTimeout(resetTimer);
+      timers.delete(resetTimer);
       try {
         await navigator.clipboard.writeText(code.textContent ?? '');
         setCodeLabel(labels.copied);
         announce(labels.announceCopied);
-        resetTimer = window.setTimeout(() => { setCodeLabel(labels.copy); }, 1600);
+        resetTimer = later(() => { setCodeLabel(labels.copy); }, 1600);
       } catch {
         setCodeLabel(labels.failed);
         announce(labels.announceFailed);
         // 失败提示同样要复位，否则按钮会一直停在「复制失败」
-        resetTimer = window.setTimeout(() => { setCodeLabel(labels.copy); }, 1600);
+        resetTimer = later(() => { setCodeLabel(labels.copy); }, 1600);
       }
     });
     block.append(button);
@@ -335,7 +351,12 @@ const highlight = siteConfig.ui.searchHighlight;
   });
   // 监听器都绑在被 swap 替换的按钮节点上，无需显式解绑；播报定时器是全局的，swap 时要清掉
   return () => {
+    disposed = true;
     window.clearTimeout(announceTimer);
+    // 未清理的定时器会在页面卸载后写入已卸载的 DOM，
+    // 分享兜底还可能把旧页面的地址写进剪贴板
+    timers.forEach((id) => window.clearTimeout(id));
+    timers.clear();
     window.removeEventListener('resize', syncTableFocus);
   };
   });

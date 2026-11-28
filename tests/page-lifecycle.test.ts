@@ -18,12 +18,13 @@ class MockTarget {
   }
 }
 
-let mockDocument: MockTarget & { readyState: string };
+let mockDocument: MockTarget & { readyState: string; body: HTMLElement };
 let mockWindow: MockTarget & { __pageLifecycleAttached?: boolean };
 
 beforeEach(() => {
   vi.resetModules();
-  mockDocument = Object.assign(new MockTarget(), { readyState: 'loading' });
+  // body 身份是「是否换了一页」的判定依据，必须随 swap 变化
+  mockDocument = Object.assign(new MockTarget(), { readyState: 'loading', body: {} as HTMLElement });
   mockWindow = new MockTarget();
   vi.stubGlobal('document', mockDocument);
   vi.stubGlobal('window', mockWindow);
@@ -94,6 +95,40 @@ describe('page lifecycle', () => {
     registerPageInit(init);
 
     mockDocument.dispatch('DOMContentLoaded');
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not skip initialization when page-load events interleave with swaps', async () => {
+    const { registerPageInit } = await loadLifecycle();
+    const init = vi.fn();
+    registerPageInit(init);
+
+    mockDocument.dispatch('DOMContentLoaded');
+    expect(init).toHaveBeenCalledTimes(1);
+
+    // 快速连续导航：上一次导航的 page-load 迟到，
+    // 与下一次 swap 的 before-swap / page-load 交错派发。
+    mockDocument.dispatch('astro:before-swap');
+    mockDocument.body = {} as HTMLElement;
+    mockDocument.dispatch('astro:page-load'); // 迟到的那一次
+    mockDocument.dispatch('astro:before-swap');
+    mockDocument.body = {} as HTMLElement;
+    mockDocument.dispatch('astro:page-load');
+
+    // 每一代新 DOM 都必须初始化一次：漏跑会让主题按钮、移动菜单、命令面板变成死按钮
+    expect(init).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not re-run initialization for the same DOM', async () => {
+    const { registerPageInit } = await loadLifecycle();
+    const init = vi.fn();
+    registerPageInit(init);
+
+    mockDocument.dispatch('DOMContentLoaded');
+    // 同一代 DOM 上重复派发 page-load（Astro 在 window.load 会再派发一次）
+    mockDocument.dispatch('astro:page-load');
+    mockDocument.dispatch('astro:page-load');
+
     expect(init).toHaveBeenCalledTimes(1);
   });
 });

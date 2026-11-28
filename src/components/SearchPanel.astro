@@ -89,6 +89,9 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
     const historyClear = document.querySelector<HTMLButtonElement>('[data-history-clear]');
     let pagefindPromise: Promise<PagefindApi> | undefined;
     let timer = 0;
+    let warmUpTimer = 0;
+    // 页面被替换后，残留的防抖定时器不能再改 URL 或写状态
+    let disposed = false;
     let requestId = 0;
     let activeIndex = -1;
     let resultLinks: HTMLAnchorElement[] = [];
@@ -190,10 +193,14 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
     };
 
     const syncQueryToUrl = (query: string) => {
+      // 已卸载的页面不能再改 URL：防抖定时器触发时 window.location 可能已经是新页面
+      if (disposed) return;
       const url = new URL(window.location.href);
       if (query) url.searchParams.set('q', query);
       else url.searchParams.delete('q');
-      window.history.replaceState(null, '', url);
+      // 必须保留原 state：Astro 路由器把 { index, scrollX, scrollY } 存进 history.state，
+      // 置成 null 会让 onPopState 直接 return，前进时地址栏变了但 DOM 不换页。
+      window.history.replaceState(window.history.state ?? {}, '', url);
     };
 
     // 类型筛选把有结果的查询过滤成 0 条时，空态文案要与「完全无结果」区分开
@@ -321,7 +328,7 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
     const warmUp = () => { void loadPagefind().catch(() => undefined); };
     const idleWindow = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
     if (typeof idleWindow.requestIdleCallback === 'function') idleWindow.requestIdleCallback(warmUp, { timeout: 2000 });
-    else window.setTimeout(warmUp, 1200);
+    else warmUpTimer = window.setTimeout(warmUp, 1200);
     input?.addEventListener('compositionstart', clearTimer);
     input?.addEventListener('compositionend', scheduleSearch);
     input?.addEventListener('input', (event) => {
@@ -361,11 +368,15 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
     });
 
     // 点击结果时记住关键词，目标文章页用它做一次性高亮（ProseEnhancements 消费）
-    results?.addEventListener('click', () => {
+    results?.addEventListener('click', (event) => {
       const query = input?.value.trim();
       if (!query) return;
+      // 记下目标路径：只有真正进入那一页时才高亮，
+      // 否则点进「页面」类结果后，30 秒内进的任何文章都会被误高亮并自动滚动。
+      const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      const href = target?.getAttribute('href') ?? '';
       try {
-        sessionStorage.setItem('search-highlight', JSON.stringify({ query, at: Date.now() }));
+        sessionStorage.setItem('search-highlight', JSON.stringify({ query, at: Date.now(), href }));
       } catch { /* ignore */ }
     });
 
@@ -398,7 +409,14 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
       if (shouldFocusSearch) sessionStorage.removeItem('focus-search');
     } catch { /* ignore */ }
     if (shouldFocusSearch) input?.focus();
-    // 监听器都绑在被 swap 替换的 DOM 节点上，旧节点随之销毁，无需显式解绑
+    // 监听器都绑在被 swap 替换的 DOM 节点上，旧节点随之销毁，无需显式解绑；
+    // 但定时器不随 DOM 一起销毁，必须在 cleanup 里清掉：
+    // 否则防抖会在新页面上触发，把旧查询写进新页面的 URL。
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      window.clearTimeout(warmUpTimer);
+    };
   });
 </script>
 

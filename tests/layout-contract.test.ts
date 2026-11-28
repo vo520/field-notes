@@ -1087,7 +1087,7 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('setCodeLabel(labels.failed)');
     expect(prose).toContain("announcer.textContent = '';");
     // navigator.share 在部分桌面 Chrome 会挂起不返回，必须超时回退剪贴板，否则点了永久没反馈
-    expect(prose).toContain("window.setTimeout(() => resolve('unavailable'), 2500)");
+    expect(prose).toContain("later(() => resolve('unavailable'), 2500)");
     expect(prose).toContain("if (outcome === 'shared')");
     expect(prose).toContain("if (outcome === 'cancelled') return;");
     expect(bookmarks).toContain('announceRemoval()');
@@ -1242,6 +1242,48 @@ describe('light monochrome layout', () => {
     expect(admin).toContain('border-color: Highlight !important');
     expect(sw).toContain("const CRITICAL_SHELL = ['/', '/404.html']");
     expect(sw).toMatch(/install[\s\S]*?missingCritical\.length > 0[\s\S]*?skipWaiting/);
+  });
+
+  it('keeps client-side navigation state from leaking across pages', () => {
+    const search = read('src/components/SearchPanel.astro');
+    const gallery = read('src/components/ProjectGallery.astro');
+    const theme = read('src/components/ThemeToggle.astro');
+    const prose = read('src/components/ProseEnhancements.astro');
+    const base = read('src/layouts/BaseLayout.astro');
+    const lifecycle = read('src/lib/page-lifecycle.ts');
+
+    // replaceState 必须保留原 state：Astro 路由器把 { index, scrollX, scrollY } 存进去，
+    // 置成 null 会让 onPopState 直接 return，前进时地址栏变了但 DOM 不换页
+    expect(search).toContain("window.history.replaceState(window.history.state ?? {}, '', url)");
+    expect(search).not.toContain("window.history.replaceState(null");
+    expect(gallery).toContain("window.history.replaceState(window.history.state ?? {}, ''");
+    expect(gallery).not.toContain("window.history.replaceState({}, ''");
+
+    // 搜索防抖定时器必须随页面卸载清理，否则会把旧查询写进新页面的 URL
+    expect(search).toContain('let disposed = false;');
+    expect(search).toContain('window.clearTimeout(timer);');
+    expect(search).toContain('window.clearTimeout(warmUpTimer);');
+    expect(search).toContain('if (disposed) return;');
+
+    // ThemeToggle 内联脚本不能靠 previousElementSibling：播报节点排在按钮之后，
+    // 取到的是没有 data-aria-* 的 span，setAttribute 会写入字符串 "undefined"
+    expect(theme).toContain("document.querySelector('[data-theme-toggle]')");
+    expect(theme).not.toMatch(/const toggle = document\.currentScript\?\.previousElementSibling/);
+
+    // swapRootAttributes 会先删掉 <html> 的全部属性，主题必须在快照前写回
+    expect(base).toContain("document.addEventListener('astro:after-swap', apply)");
+
+    // 定时器统一登记并在 cleanup 里清空：残留定时器会写已卸载的 DOM 与旧地址
+    expect(prose).toContain('const timers = new Set<number>();');
+    expect(prose).toContain('timers.forEach((id) => window.clearTimeout(id));');
+
+    // 生命周期去重要看 DOM 身份，不能只看代际计数：
+    // page-load 与 before-swap 不保证一一对应，快速连续导航会整页跳过初始化
+    expect(lifecycle).toContain('if (lastBody === body && lastGeneration === generation) return;');
+
+    // 搜索高亮状态必须绑定目标路径，否则点过「页面」类结果后进任何文章都会被误高亮
+    expect(search).toContain('href');
+    expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
   it('keeps focus rings visible and live regions narrowly scoped', () => {

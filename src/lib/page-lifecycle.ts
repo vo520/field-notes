@@ -38,17 +38,26 @@ export function registerPageInit(init: PageInit): void {
   attach();
 
   // Astro 在首屏 window.load 也会触发 astro:page-load；未启用 View Transitions 时用 DOMContentLoaded 兜底。
-  // 两条路径可能都到达，用代际号去重，而不是用「是否跑过」的一次性标记。
+  // 两条路径可能都到达，需要去重。
+  //
+  // 去重依据是「当前 DOM 身份」而不是代际计数：
+  // astro:before-swap 与 astro:page-load 并不保证一一对应——快速连续导航时，
+  // 上一次导航的 page-load 可能迟到，甚至落在下一次 swap 之前或之后。
+  // 只看代际会整页跳过初始化（主题按钮、移动菜单、命令面板全部失效），
+  // 而 DOM 一换就是新的一页，用 body 身份判定既不会漏跑也不会重复跑。
+  let lastBody: HTMLElement | null = null;
   let lastGeneration = -1;
   const run = () => {
-    if (lastGeneration === generation) return;
+    const body = document.body;
+    if (lastBody === body && lastGeneration === generation) return;
+    lastBody = body;
     lastGeneration = generation;
     const result = init();
     if (result instanceof Promise) {
       result.then((cleanup) => {
         if (typeof cleanup !== 'function') return;
         // 异步初始化期间发生了页面切换：清理函数属于旧页面，立即执行而不是留给下一代
-        if (lastGeneration === generation) cleanups.add(cleanup);
+        if (lastGeneration === generation && lastBody === document.body) cleanups.add(cleanup);
         else cleanup();
       }).catch(() => { /* 异步初始化失败不影响其它模块 */ });
     } else if (typeof result === 'function') {

@@ -147,6 +147,10 @@ const structuredData = {
         };
         apply();
         document.addEventListener('astro:page-load', apply);
+        // Astro 的 swapRootAttributes 会先删掉 <html> 的全部属性再复制新文档的属性，
+        // 而 SSR 输出的 <html> 上没有 data-theme——于是 swap 瞬间主题属性消失，
+        // 页面短暂退回浅色。after-swap 在新快照截取之前派发，抢在闪烁前把主题写回。
+        document.addEventListener('astro:after-swap', apply);
       })();
     </script>
   </head>
