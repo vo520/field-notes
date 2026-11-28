@@ -1092,6 +1092,11 @@ describe('light monochrome layout', () => {
     expect(printBlock).toContain('body .prose table {');
     expect(printBlock).toContain('display: table !important;');
     expect(printBlock).toContain('overflow: visible !important;');
+    // 窄屏下 display:block 的表格会把列压到 ~58px，文字竖排成十几行；
+    // 屏幕态给单元格最小宽度触发横向滚动，打印态必须归零否则宽表溢出纸张。
+    const articleLayout = read('src/layouts/ArticleLayout.astro');
+    expect(articleLayout, '表格单元格缺少最小宽度').toMatch(/\.prose :global\(th\),\s*\n\s*\.prose :global\(td\) \{[^}]*min-width: 96px;/);
+    expect(printBlock, '打印态未重置表格单元格最小宽度').toContain('min-width: 0 !important;');
     // 后台外链与全站统一 rel 口径
     expect(read('src/pages/admin/review.astro')).not.toContain('rel="noreferrer"');
     // 能力区编号按实际渲染区块递增，避免 metrics 缺失时出现 01/02/04

@@ -429,8 +429,10 @@ img {
     width: 100%;
     overflow: visible !important;
   }
+  /* 屏幕态给单元格设了 96px 最小宽度以触发横向滚动；打印时纸宽固定，
+     必须归零否则宽表会溢出纸张。 */
   body .prose th,
-  body .prose td { overflow-wrap: anywhere; }
+  body .prose td { overflow-wrap: anywhere; min-width: 0 !important; }
 
   /* 只隐藏站点级页头页脚：正文里的 <header>（文章/项目标题区、简历章节标题）
      同样是 header 元素，用元素选择器会把正文标题一并打没 */

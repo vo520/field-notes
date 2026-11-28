@@ -522,8 +522,16 @@ if (breadcrumbList) jsonLd.push(breadcrumbList);
     border-radius: var(--radius-sm);
   }
 
+  /* 窄屏下 table 是 display:block + overflow-x:auto，浏览器会把列压到 50~60px，
+     让「用户动作」这类单元格竖排成十几行。给单元格一个最小宽度，表格自然变宽、
+     由已有的横向滚动接管，文字保持横排可读（打印态在 global.css 里重置为 0）。 */
   .prose :global(th),
-  .prose :global(td) { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  .prose :global(td) {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    min-width: 96px;
+  }
   .prose :global(th) { background: var(--surface-soft); }
 
   /* 下面紧接评论区，其分隔线与「本章目录」卡片之间没有其它间距：
