@@ -381,6 +381,10 @@ export const siteSchema = z.object({
     // 类型筛选把有结果的查询过滤成 0 条时的区分文案
     filteredEmptyTemplate: template('{query}', '{count}'),
     error: text,
+    // 开发环境专用提示（线上用 error，避免给访客看构建指引）
+    devError: text,
+    // 离线时的专属提示
+    offlineError: text,
     noscript: text,
     typeProject: text,
     typeArticle: text,

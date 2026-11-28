@@ -2,6 +2,9 @@
 import { siteConfig } from '../config/site';
 
 const copy = siteConfig.search;
+// 面向访客的错误文案不该带「先运行生产构建」这类开发指引：
+// 线上用户看到只会困惑。开发环境仍给出可操作的提示。
+const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
 ---
 
 <section
@@ -12,7 +15,8 @@ const copy = siteConfig.search;
   data-msg-result={copy.resultTemplate}
   data-msg-empty={copy.emptyTemplate}
   data-msg-filtered-empty={copy.filteredEmptyTemplate}
-  data-msg-error={copy.error}
+  data-msg-error={errorCopy}
+  data-msg-offline-error={copy.offlineError}
   data-type-project={copy.typeProject}
   data-type-article={copy.typeArticle}
   data-type-page={copy.typePage}
@@ -146,6 +150,25 @@ const copy = siteConfig.search;
       return pagefindPromise;
     };
 
+    // 索引可用性探测：Pagefind 拉不到索引分块时不抛异常，只返回 0 条结果。
+    // 离线时浏览器仍可能报 navigator.onLine === true（连着本地网络但无外网），
+    // 所以再发一个 HEAD 请求探一次真实可达性，失败才提示「索引不可用」。
+    let indexReachable: boolean | undefined;
+    const isIndexReachable = async (): Promise<boolean> => {
+      if (indexReachable !== undefined) return indexReachable;
+      if (!navigator.onLine) {
+        indexReachable = false;
+        return false;
+      }
+      try {
+        const response = await fetch('/pagefind/pagefind-entry.json', { method: 'HEAD', cache: 'no-store' });
+        indexReachable = response.ok;
+      } catch {
+        indexReachable = false;
+      }
+      return indexReachable;
+    };
+
     const setActive = (index: number) => {
       activeIndex = index;
       resultLinks.forEach((link, position) => link.classList.toggle('is-active', position === index));
@@ -265,13 +288,22 @@ const copy = siteConfig.search;
         const data = settled
           .flatMap((entry) => (entry.status === 'fulfilled' ? [entry.value] : []));
         if (currentRequest !== requestId) return;
+        // Pagefind 拉不到索引分块时不会抛异常，只返回 0 条结果。
+        // 直接走空结果分支会让用户以为「没搜到」，实际是索引不可用（离线最常见）。
+        if (data.length === 0 && !(await isIndexReachable())) {
+          results?.replaceChildren();
+          resultLinks = [];
+          activeIndex = -1;
+          setStatus(navigator.onLine ? copy('msgError') : copy('msgOfflineError'));
+          return;
+        }
         resultStatus(renderResults(data), query);
       } catch {
         if (currentRequest !== requestId) return;
         results?.replaceChildren();
         resultLinks = [];
         activeIndex = -1;
-        setStatus(copy('msgError'));
+        setStatus(navigator.onLine ? copy('msgError') : copy('msgOfflineError'));
       }
     };
 

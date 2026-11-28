@@ -740,6 +740,8 @@ collections:
               - { name: emptyTemplate, label: 空结果模板, widget: string, pattern: ['\{query\}', '必须包含 {query} 占位符'], hint: '必须包含 {query}' }
               - { name: filteredEmptyTemplate, label: 筛选空结果模板, widget: string, pattern: ['\{query\}.*\{count\}', '必须包含 {query} 和 {count} 占位符'], hint: '类型筛选后无结果时展示，需包含 {query} 和 {count}' }
               - { name: error, label: 索引不可用提示, widget: text }
+              - { name: devError, label: 开发环境索引提示, widget: text, hint: '仅本地开发时展示，建议写明如何启动' }
+              - { name: offlineError, label: 离线状态提示, widget: text, hint: '访客处于离线状态时的提示' }
               - { name: noscript, label: 无脚本提示, widget: text }
               - { name: typeProject, label: 项目类型标签, widget: string }
               - { name: typeArticle, label: 文章类型标签, widget: string }

@@ -309,6 +309,15 @@ describe('light monochrome layout', () => {
     expect(schema).toContain("filteredEmptyTemplate: template('{query}', '{count}')");
     const cms = read('public/admin/config.yml');
     expect(cms).toContain('name: filteredEmptyTemplate');
+
+    // 索引不可用要与「搜不到」区分：Pagefind 拉不到分块时不抛异常，只返回 0 条
+    expect(search).toContain('const isIndexReachable = async (): Promise<boolean> => {');
+    expect(search).toContain('if (data.length === 0 && !(await isIndexReachable())) {');
+    expect(search).toContain("copy('msgOfflineError')");
+    // 面向访客的错误文案不该含构建指引，开发提示单独走 devError
+    expect(search).toContain('const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;');
+    expect(discovery).toContain('"offlineError"');
+    expect(discovery).toContain('"devError"');
   });
 
   it('wires the new interaction batch end to end', () => {
