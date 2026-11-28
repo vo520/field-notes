@@ -73,6 +73,16 @@ describe('后台到前端的数据契约', () => {
     // 空 src 不算加载失败：灯箱容器里的 <img> 初始就是空的
     expect(fallback).toContain("if (!image.getAttribute('src')) return;");
 
+    // 运行时改 src 的图不再触发 MutationObserver：error/load 走捕获阶段兜住
+    expect(fallback).toContain("window.addEventListener('error', onError, true)");
+    expect(fallback).toContain("window.addEventListener('load', onLoad, true)");
+    expect(fallback).toContain("image.dataset.imageFallbackKeep === '1'");
+    expect(fallback).toContain('image.after(holder)');
+    const lightbox = read('src/components/Lightbox.astro');
+    const screenshots = read('src/components/ProjectScreenshots.astro');
+    expect(lightbox).toContain('data-image-fallback-keep');
+    expect(screenshots).toContain('data-image-fallback-keep');
+
     // 占位块是运行时创建的 DOM，没有 scoped 属性，样式必须用 :global
     expect(fallback).toMatch(/:global\(\.image-fallback\)/);
     expect(fallback).not.toMatch(/\n  \.image-fallback \{/);
@@ -547,6 +557,18 @@ describe('light monochrome layout', () => {
     // 清单走网络优先（随内容发布变化），sitemap 不收录
     expect(sw).toContain("pathname === '/site-index.json'");
     expect(config).toContain("pathname !== '/site-index.json'");
+    // 离线壳逐项写入：单个非关键资源失败不能让整个壳（含 /404.html）一起丢失
+    expect(sw).not.toContain('cache.addAll(SHELL)');
+    expect(sw).toContain('Promise.allSettled(SHELL.map');
+  });
+
+  it('omits canonical on noindex pages instead of pointing it at a 404 URL', () => {
+    const base = read('src/layouts/BaseLayout.astro');
+
+    expect(base).toContain('const canonical = noindex ? undefined');
+    expect(base).toContain('{canonical && <link rel="canonical"');
+    expect(base).toContain("const ogUrl = canonical?.href ?? new URL('/', Astro.site).href");
+    expect(base).toContain('content={ogUrl}');
   });
 
   it('locks the background and yields shortcuts while the mobile nav is open', () => {
@@ -563,6 +585,10 @@ describe('light monochrome layout', () => {
     // 页面切换（View Transitions swap）后必须解锁，否则新页面滚不动
     expect(menu).toContain('lockScroll(false);');
     expect(menu).toMatch(/return \(\) => \{[\s\S]*?lockScroll\(false\);[\s\S]*?\};/);
+    // 展开后跨到桌面宽度时导航层会被 CSS 隐藏，必须主动收起消除滚动锁
+    expect(menu).toContain("window.matchMedia('(min-width: 769px)')");
+    expect(menu).toContain('desktopQuery.addEventListener(\'change\', onDesktopChange)');
+    expect(menu).toContain('desktopQuery.removeEventListener(\'change\', onDesktopChange)');
 
     // 菜单展开时快捷键与命令面板都要让位，不叠加第二个浮层
     expect(shortcuts).toContain(".site-nav.is-open");
@@ -598,6 +624,9 @@ describe('light monochrome layout', () => {
     expect(search).toContain('aria-activedescendant');
     expect(search).toContain('aria-selected');
     expect(search).toContain('aria-expanded');
+    // 索引不可用/搜索异常时没有结果列表，combobox 必须同步关闭语义
+    expect(search).toMatch(/aria-expanded', 'false'[\s\S]*?msgError/);
+    expect(search).toMatch(/aria-expanded', 'false'[\s\S]*?msgOfflineError/);
 
     // 命令面板结果同样暴露 listbox/option 语义与 activedescendant
     expect(palette).toContain('role="combobox"');

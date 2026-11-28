@@ -14,13 +14,32 @@
 
   registerPageInit(() => {
     const copy = siteConfig.ui.imageFallback;
+    // 灯箱/截图舞台会反复改 src：这类图不能被 replaceWith 换掉，否则组件持有的引用会失效。
+    // 记录失败时的占位块与原内联样式，换图成功后即时还原。
+    interface FailureState { src: string; holder: HTMLElement | null; display: string }
+    const failed = new WeakMap<HTMLImageElement, FailureState>();
+
+    const restore = (image: HTMLImageElement) => {
+      const state = failed.get(image);
+      if (!state) return;
+      state.holder?.remove();
+      image.style.display = state.display;
+      delete image.dataset.fallbackApplied;
+      failed.delete(image);
+    };
+
     // 装饰图（alt 为空）加载失败时直接隐藏：它本来就不承载信息，
     // 留一个破图标或空占位都只是视觉噪声。
     const handleFailure = (image: HTMLImageElement) => {
-      if (image.dataset.fallbackApplied === '1') return;
       // 空 src 表示"还没设置过"，不是加载失败：灯箱容器里的 <img> 初始就是空的，
       // 等真正打开时再赋值。这种图不能替换，否则灯箱会失去挂载点。
       if (!image.getAttribute('src')) return;
+      const src = image.src || image.getAttribute('src') || '';
+      const state = failed.get(image);
+      // 同一个 src 的重复 error 不重复处理；换了 src 则先清掉上一轮的占位再走新失败
+      if (state?.src === src) return;
+      if (state) restore(image);
+      if (image.dataset.fallbackApplied === '1') return;
       image.dataset.fallbackApplied = '1';
 
       const alt = image.getAttribute('alt')?.trim() ?? '';
@@ -56,8 +75,27 @@
       text.textContent = `${copy.label}：${alt}`;
 
       holder.append(icon, text);
-      image.replaceWith(holder);
+      if (image.dataset.imageFallbackKeep === '1') {
+        // 运行时换图的容器保留 <img> 节点，占位块插在它后面；下次加载成功会被还原。
+        // 图片 load 不冒泡，直接挂一次局部监听，避免依赖捕获阶段在不同浏览器里的差异。
+        failed.set(image, { src, holder, display: image.style.display });
+        image.style.display = 'none';
+        image.after(holder);
+        image.addEventListener('load', () => restore(image), { once: true });
+      } else {
+        image.replaceWith(holder);
+      }
     };
+
+    // error/load 不冒泡，但捕获阶段能接住文档内所有图片（含运行时改 src 的情况）
+    const onError = (event: Event) => {
+      if (event.target instanceof HTMLImageElement) handleFailure(event.target);
+    };
+    const onLoad = (event: Event) => {
+      if (event.target instanceof HTMLImageElement) restore(event.target);
+    };
+    window.addEventListener('error', onError, true);
+    window.addEventListener('load', onLoad, true);
 
     // complete 且 naturalWidth 为 0：图片在 HTML 解析阶段就已失败
     document.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
@@ -79,7 +117,11 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('error', onError, true);
+      window.removeEventListener('load', onLoad, true);
+    };
   });
 </script>
 

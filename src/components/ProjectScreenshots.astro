@@ -40,6 +40,7 @@ const initialProgress = `01 / ${String(screenshots.length).padStart(2, '0')}`;
       <div class="project-screenshots__media">
         <img
           data-screenshot-stage-image
+          data-image-fallback-keep="1"
           src={firstScreenshot.src}
           alt={firstScreenshot.alt}
           width={firstScreenshot.width}
@@ -81,6 +82,7 @@ const initialProgress = `01 / ${String(screenshots.length).padStart(2, '0')}`;
       <figure class="project-screenshots__dialog-figure">
         <img
           data-screenshot-dialog-image
+          data-image-fallback-keep="1"
           src={firstScreenshot.src}
           alt={firstScreenshot.alt}
           width={firstScreenshot.width}

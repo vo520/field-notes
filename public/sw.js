@@ -11,7 +11,12 @@ const SHELL = ['/', '/404.html', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch(() => undefined).then(() => self.skipWaiting()),
+    caches.open(CACHE)
+      // addAll 是原子的：任一资源失败会让整个离线壳都进不了缓存。
+      // 逐个写入后，即使 favicon 这类非关键资源失败，/ 与 /404.html 仍可用于离线兜底。
+      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
+      .catch(() => undefined)
+      .then(() => self.skipWaiting()),
   );
 });
 

@@ -294,6 +294,8 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
           results?.replaceChildren();
           resultLinks = [];
           activeIndex = -1;
+          // 错误态没有结果列表：combobox 不能继续宣称展开，否则读屏状态与界面不一致
+          if (input) input.setAttribute('aria-expanded', 'false');
           setStatus(navigator.onLine ? copy('msgError') : copy('msgOfflineError'));
           return;
         }
@@ -303,6 +305,7 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
         results?.replaceChildren();
         resultLinks = [];
         activeIndex = -1;
+        if (input) input.setAttribute('aria-expanded', 'false');
         setStatus(navigator.onLine ? copy('msgError') : copy('msgOfflineError'));
       }
     };

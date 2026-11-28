@@ -17,7 +17,7 @@ const copy = siteConfig.ui.lightbox;
     aria-label={copy.close}
   >×</button>
   <figure class="lightbox-figure">
-    <img data-lightbox-img alt="" />
+    <img data-lightbox-img data-image-fallback-keep="1" alt="" />
     <figcaption class="lightbox-caption">
       <span data-lightbox-count></span>
     </figcaption>
