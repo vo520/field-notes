@@ -217,7 +217,7 @@ collections:
                     widget: list
                     fields:
                       - { name: label, label: 页面名称, widget: string }
-                      - { name: href, label: 页面路径, widget: string, hint: 以 / 开头的站内路径 }
+                      - { name: href, label: 页面路径, widget: string, pattern: ['^/', '必须是站内路径，以 / 开头，如 /projects/'], hint: 以 / 开头的站内路径 }
                   - { name: pagesTitle, label: 页面分组标题, widget: string }
                   - { name: postsTitle, label: 文章分组标题, widget: string }
                   - { name: projectsTitle, label: 项目分组标题, widget: string }
@@ -377,7 +377,6 @@ collections:
                 fields:
                   - { name: eyebrow, label: 英文小标题, widget: string }
                   - { name: title, label: 标题, widget: string }
-                  - { name: description, label: 说明, widget: text }
                   - { name: descriptionTemplate, label: 窗口说明模板, widget: string, pattern: ['\{days\}', '必须包含 {days} 占位符'], hint: '窗口天数自适应，必须包含 {days}' }
                   - { name: totalTemplate, label: 年度总数模板, widget: string, pattern: ['\{count\}', '必须包含 {count} 占位符'], hint: '必须包含 {count}' }
                   - { name: unit, label: 数量单位, widget: string }
@@ -746,7 +745,7 @@ collections:
               - { name: searching, label: 搜索中提示, widget: string }
               - { name: resultTemplate, label: 结果数量模板, widget: string, pattern: ['\{count\}', '必须包含 {count} 占位符'], hint: '必须包含 {count}' }
               - { name: emptyTemplate, label: 空结果模板, widget: string, pattern: ['\{query\}', '必须包含 {query} 占位符'], hint: '必须包含 {query}' }
-              - { name: filteredEmptyTemplate, label: 筛选空结果模板, widget: string, pattern: ['\{query\}.*\{count\}', '必须包含 {query} 和 {count} 占位符'], hint: '类型筛选后无结果时展示，需包含 {query} 和 {count}' }
+              - { name: filteredEmptyTemplate, label: 筛选空结果模板, widget: string, pattern: ['^(?=[\s\S]*\{query\})(?=[\s\S]*\{count\})', '必须包含 {query} 与 {count} 占位符'], hint: '类型筛选后无结果时展示，需包含 {query} 与 {count}' }
               - { name: error, label: 索引不可用提示, widget: text }
               - { name: devError, label: 开发环境索引提示, widget: text, hint: '仅本地开发时展示，建议写明如何启动' }
               - { name: offlineError, label: 离线状态提示, widget: text, hint: '访客处于离线状态时的提示' }
@@ -820,7 +819,6 @@ collections:
                     widget: list
                     min: 1
                     hint: 可使用 {repo} 占位符
-                    field: { name: text, label: 步骤, widget: string }
                   - { name: groupGuestbook, label: 留言板分组名, widget: string }
                   - { name: groupArticles, label: 文章分组名, widget: string }
                   - { name: groupProjects, label: 项目分组名, widget: string }

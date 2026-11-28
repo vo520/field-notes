@@ -21,7 +21,6 @@
     "heatmap": {
       "eyebrow": "WRITING ACTIVITY",
       "title": "写作热力图",
-      "description": "过去一年的写作节奏：每个方格是一天，颜色越深代表当天发布的文章越多。",
       "descriptionTemplate": "最近 {days} 天的写作节奏：每个方格是一天，颜色越深代表当天发布的文章越多。",
       "totalTemplate": "共 {count} 篇",
       "unit": "篇",

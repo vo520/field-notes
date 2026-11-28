@@ -123,7 +123,6 @@ describe('personal brand configuration', () => {
         guestbook: {
           ...base.guestbook,
           titleLines: ['', '留下消息。'],
-          rules: ['   ', ''],
         },
         archive: {
           ...base.archive,
@@ -133,11 +132,93 @@ describe('personal brand configuration', () => {
 
       expect(parsed.admin.review.guideItems).toEqual(['保留这一条']);
       expect(parsed.guestbook.titleLines).toEqual(['留下消息。']);
-      expect(parsed.guestbook.rules).toEqual([]);
       expect(parsed.archive.months).toHaveLength(12);
       // 空行按索引回落到默认月份名，后面的月份不会整体前移
       expect(parsed.archive.months[0]).toBe('一月');
       expect(parsed.archive.months[1]).toBe('二月');
+    });
+
+    it('rejects copy lists that end up empty instead of rendering blank blocks', () => {
+      const base = readMergedSiteData();
+
+      // 留言规则被清空：页面会出现只剩间距的空区块，构建必须拦下
+      expect(() => siteSchema.parse({
+        ...base,
+        guestbook: { ...base.guestbook, rules: ['   ', ''] },
+      })).toThrow();
+
+      // 标题行被清空：会渲染出空 h1（既是 SEO 也是无障碍问题）
+      expect(() => siteSchema.parse({
+        ...base,
+        guestbook: { ...base.guestbook, titleLines: [] },
+      })).toThrow();
+
+      // 处理步骤被清空
+      expect(() => siteSchema.parse({
+        ...base,
+        admin: { ...base.admin, review: { ...base.admin.review, guideItems: [] } },
+      })).toThrow();
+    });
+
+    it('rejects list widgets that save objects instead of plain strings', () => {
+      const base = readMergedSiteData();
+      // CMS 的 widget: list 若声明了子字段，保存下来的是对象数组。
+      // 静默丢弃会让「处理步骤」列表被清空且构建照样通过，必须报错。
+      expect(() => siteSchema.parse({
+        ...base,
+        admin: {
+          ...base.admin,
+          review: {
+            ...base.admin.review,
+            guideItems: base.admin.review.guideItems.map((text: string) => ({ text })),
+          },
+        },
+      })).toThrow();
+    });
+
+    it('rejects copy that is only whitespace', () => {
+      const base = readMergedSiteData();
+
+      // 复制粘贴带空格就能渲染出空按钮、空 aria-label、空导航项
+      expect(() => siteSchema.parse({
+        ...base,
+        ui: { ...base.ui, skipLink: '   ' },
+      })).toThrow();
+
+      expect(() => siteSchema.parse({
+        ...base,
+        header: { ...base.header, navAriaLabel: ' ' },
+      })).toThrow();
+    });
+
+    it('rejects command palette targets that are not site-local paths', () => {
+      const base = readMergedSiteData();
+      const withHref = (href: string) => ({
+        ...base,
+        ui: {
+          ...base.ui,
+          commandPalette: {
+            ...base.ui.commandPalette,
+            pages: [{ ...base.ui.commandPalette.pages[0]!, href }],
+          },
+        },
+      });
+
+      expect(() => siteSchema.parse(withHref('javascript:alert(1)'))).toThrow();
+      expect(() => siteSchema.parse(withHref('https://evil.example.com/'))).toThrow();
+      expect(siteSchema.parse(withHref('/projects/')).ui.commandPalette.pages[0]?.href).toBe('/projects/');
+    });
+
+    it('rejects templates with misspelled placeholders', () => {
+      const base = readMergedSiteData();
+
+      // {yearr} 拼错会在页面上原样残留花括号，且 CMS 与构建都不报错
+      expect(() => siteSchema.parse({
+        ...base,
+        footer: { ...base.footer, copyrightTemplate: '© {year} {name} {yearr}' },
+      })).toThrow();
+
+      expect(siteSchema.parse(base).footer.copyrightTemplate).toContain('{year}');
     });
   });
 
