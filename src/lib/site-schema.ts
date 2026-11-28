@@ -142,6 +142,9 @@ export const siteSchema = z.object({
       next: text,
       countTemplate: template('{current}', '{total}'),
     }),
+    imageFallback: z.object({
+      label: text,
+    }),
     commandPalette: z.object({
       ariaLabel: text,
       title: text,

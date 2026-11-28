@@ -94,6 +94,9 @@
       "next": "下一张",
       "countTemplate": "{current} / {total}"
     },
+    "imageFallback": {
+      "label": "图片暂时无法加载"
+    },
     "commandPalette": {
       "ariaLabel": "打开命令面板",
       "title": "命令面板",

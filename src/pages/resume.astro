@@ -862,7 +862,8 @@ const socialLabel = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/
 
     .resume-page {
       width: 100%;
-      padding: 0;
+      /* 打印时留一点内边距：否则左栏英文小标会直接顶在纸边，首字母看起来像被切掉 */
+      padding: 0 4mm;
     }
 
     :global(.site-header),
@@ -893,9 +894,16 @@ const socialLabel = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/
     }
 
     .resume-section {
-      grid-template-columns: 132px minmax(0, 1fr);
+      grid-template-columns: 148px minmax(0, 1fr);
       gap: 24px;
       padding-block: 20px;
+    }
+
+    /* 英文小标（SUMMARY / EXPERIENCE 等）带 0.22em 字距，132px 的窄列放不下会折成
+       两行、词被拆断。打印时把左栏放宽，并禁止标签内部换行。 */
+    .resume-section .eyebrow {
+      white-space: nowrap;
+      letter-spacing: 0.12em;
     }
 
     .resume-contact {

@@ -55,6 +55,29 @@ function readStyleSources(dir: string): string[] {
 }
 
 describe('后台到前端的数据契约', () => {
+  it('图片加载失败时有兜底占位，且不会误伤未设置 src 的图片', () => {
+    const baseLayout = read('src/layouts/BaseLayout.astro');
+    const fallback = read('src/components/ImageFallback.astro');
+
+    // 全局挂载
+    expect(baseLayout).toContain('<ImageFallback />');
+
+    // 失败图替换成占位块；装饰图（alt 为空）直接隐藏
+    expect(fallback).toContain("holder.dataset.imageFallback = '1'");
+    expect(fallback).toContain('image.replaceWith(holder)');
+    expect(fallback).toContain("image.style.display = 'none'");
+    // 占位块用 role=img + aria-label，读屏仍能读到原图语义
+    expect(fallback).toContain("holder.setAttribute('role', 'img')");
+    expect(fallback).toContain("holder.setAttribute('aria-label', alt)");
+
+    // 空 src 不算加载失败：灯箱容器里的 <img> 初始就是空的
+    expect(fallback).toContain("if (!image.getAttribute('src')) return;");
+
+    // 占位块是运行时创建的 DOM，没有 scoped 属性，样式必须用 :global
+    expect(fallback).toMatch(/:global\(\.image-fallback\)/);
+    expect(fallback).not.toMatch(/\n  \.image-fallback \{/);
+  });
+
   it('后台可编辑的每个字段都能被 schema 接受，所有站点模块与简历数据都没有漏配', () => {
     const config = parseYaml(read('public/admin/config.yml')) as {
       collections: { name: string; files: { file: string; fields: unknown }[] }[];
@@ -1038,6 +1061,11 @@ describe('light monochrome layout', () => {
     expect(lightbox).toContain('.lightbox-dialog :focus-visible { outline-color: #ffffff; }');
     // 深色主题打印：打印令牌选择器必须压过 :root[data-theme='dark'] 的特异性
     expect(resume).toContain(":global(:root[data-theme='dark'])");
+    // 打印时英文小标（SUMMARY/EXPERIENCE）不能被窄列拆成两行
+    expect(resume).toMatch(/\.resume-section \.eyebrow \{[^}]*white-space: nowrap;/);
+    expect(resume).toMatch(/@media print[\s\S]*?\.resume-section \{[^}]*grid-template-columns: 148px/);
+    // 打印时给页面留一点内边距，否则左栏小标顶在纸边
+    expect(resume).toMatch(/@media print[\s\S]*?\.resume-page \{[^}]*padding: 0 4mm;/);
     // 全站打印同样要覆盖深色变量，否则文章/项目页白纸打印是浅字看不清
     const globalCss = read('src/styles/global.css');
     const printBlock = globalCss.slice(globalCss.indexOf('@media print'));

@@ -198,6 +198,11 @@ collections:
                   - { name: prev, label: 上一张按钮, widget: string }
                   - { name: next, label: 下一张按钮, widget: string }
                   - { name: countTemplate, label: 图片计数模板, widget: string, pattern: ['^(?=[\s\S]*\{current\})(?=[\s\S]*\{total\})', '必须包含 {current} 与 {total} 占位符'], hint: '必须包含 {current} 和 {total}' }
+              - name: imageFallback
+                label: 图片加载失败占位
+                widget: object
+                fields:
+                  - { name: label, label: 占位提示文案, widget: string }
               - name: commandPalette
                 label: 命令面板
                 widget: object

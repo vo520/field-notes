@@ -1,0 +1,113 @@
+---
+/**
+ * 图片加载失败兜底：把加载不出来的 <img> 换成带说明的占位块。
+ *
+ * 站点里有几十张封面与截图，任何一张路径失效都会露出浏览器默认的破图标加
+ * 一行 alt 文字，在深色主题下尤其突兀。这里统一替换成虚线边框的占位块，
+ * 保留原有占位宽度与 alt 文案，让失效点仍然可读、可定位。
+ */
+---
+
+<script>
+  import { registerPageInit } from '../lib/page-lifecycle';
+  import { siteConfig } from '../config/site';
+
+  registerPageInit(() => {
+    const copy = siteConfig.ui.imageFallback;
+    // 装饰图（alt 为空）加载失败时直接隐藏：它本来就不承载信息，
+    // 留一个破图标或空占位都只是视觉噪声。
+    const handleFailure = (image: HTMLImageElement) => {
+      if (image.dataset.fallbackApplied === '1') return;
+      // 空 src 表示"还没设置过"，不是加载失败：灯箱容器里的 <img> 初始就是空的，
+      // 等真正打开时再赋值。这种图不能替换，否则灯箱会失去挂载点。
+      if (!image.getAttribute('src')) return;
+      image.dataset.fallbackApplied = '1';
+
+      const alt = image.getAttribute('alt')?.trim() ?? '';
+      if (!alt) {
+        image.style.display = 'none';
+        return;
+      }
+
+      const holder = document.createElement('span');
+      holder.className = 'image-fallback';
+      holder.setAttribute('role', 'img');
+      holder.setAttribute('aria-label', alt);
+      // 数据属性供样式与测试定位，避免再往 DOM 里塞无意义节点
+      holder.dataset.imageFallback = '1';
+      // 继承原图的宽度约束：图片是 display:block 会撑满容器，
+      // 占位块照搬会让一个失效点变成整行大色块，比破图标还突兀
+      const declaredWidth = image.getAttribute('width');
+      if (declaredWidth) {
+        holder.style.maxWidth = `${declaredWidth}px`;
+        holder.style.width = '100%';
+      } else {
+        const inlineWidth = image.style.width;
+        if (inlineWidth) holder.style.width = inlineWidth;
+      }
+
+      const icon = document.createElement('span');
+      icon.className = 'image-fallback__icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '▨';
+
+      const text = document.createElement('span');
+      text.className = 'image-fallback__text';
+      text.textContent = `${copy.label}：${alt}`;
+
+      holder.append(icon, text);
+      image.replaceWith(holder);
+    };
+
+    // complete 且 naturalWidth 为 0：图片在 HTML 解析阶段就已失败
+    document.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
+      if (image.complete && image.naturalWidth === 0) handleFailure(image);
+    });
+
+    // 仍在加载中的图片：失败时才回调
+    const observer = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof HTMLImageElement)) return;
+          if (node.complete) {
+            if (node.naturalWidth === 0) handleFailure(node);
+            return;
+          }
+          node.addEventListener('error', () => handleFailure(node), { once: true });
+        });
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  });
+</script>
+
+<style>
+  /* 占位块是运行时创建的 DOM，没有 Astro 的 scoped 属性，
+     所以这里必须用 :global 才能命中 */
+  :global(.image-fallback) {
+    display: grid;
+    place-items: center;
+    gap: 8px;
+    min-height: 120px;
+    padding: 20px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--muted);
+    background: var(--surface-soft);
+    text-align: center;
+  }
+
+  :global(.image-fallback__icon) {
+    font-size: 1.5rem;
+    line-height: 1;
+    opacity: 0.6;
+  }
+
+  :global(.image-fallback__text) {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+</style>
