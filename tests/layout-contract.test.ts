@@ -682,6 +682,9 @@ describe('light monochrome layout', () => {
     const backToTop = read('src/components/BackToTop.astro');
     expect(backToTop).toMatch(/@media \(max-width: 768px\) \{[\s\S]*?\.back-to-top \{[\s\S]*?background: color-mix\(in srgb, var\(--surface\) 82%, transparent\);/);
     expect(backToTop).toContain('backdrop-filter: blur(8px);');
+    // 窄屏正文几乎占满视口，按钮滚到文末时应收起让开底部密集区
+    expect(backToTop).toContain("const narrowScreen = window.matchMedia('(max-width: 768px)');");
+    expect(backToTop).toContain('!(narrowScreen.matches && nearEnd)');
   });
 
   it('keeps dark secondary text above the AA contrast floor and drops unused tokens', () => {

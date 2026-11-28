@@ -38,6 +38,9 @@ import { siteConfig } from '../config/site';
     // 读阶段只取滚动位置，写阶段才改 class 与圆环 dashoffset
     let scrollTop = root.scrollTop;
     let scrollTotal = 0;
+    // 窄屏正文几乎占满视口，按钮必然压在内容上。滚到文末时用户多半已读完，
+    // 此时把按钮收起，既让开底部密集区，也避免一直遮着最后几行。
+    const narrowScreen = window.matchMedia('(max-width: 768px)');
 
     const onClick = () => {
       smoothScroll.halt();
@@ -51,7 +54,9 @@ import { siteConfig } from '../config/site';
         scrollTotal = Math.max(root.scrollHeight - window.innerHeight, 0);
       },
       write: () => {
-        btn.classList.toggle('visible', scrollTop > THRESHOLD);
+        const nearEnd = scrollTotal > 0 && scrollTop >= scrollTotal - 160;
+        const show = scrollTop > THRESHOLD && !(narrowScreen.matches && nearEnd);
+        btn.classList.toggle('visible', show);
         if (!(ring instanceof SVGCircleElement)) return;
         const progress = scrollTotal > 0 ? Math.min(1, Math.max(0, scrollTop / scrollTotal)) : 0;
         ring.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
