@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
@@ -38,27 +37,6 @@ describe('内容渲染与注入边界', () => {
     // 正常站内路径不受影响
     expect(siteSchema.parse(withHref('/projects/')).nav[0]?.href).toBe('/projects/');
   });
-
-  it('产物中没有可执行标记与危险协议', () => {
-    const htmlFiles: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (entry.name.endsWith('.html')) htmlFiles.push(path);
-      }
-    };
-    walk('dist');
-
-    const problems: string[] = [];
-    for (const file of htmlFiles) {
-      const html = readFileSync(file, 'utf8');
-      for (const match of html.matchAll(/(?:href|src)\s*=\s*["']([^"']*)["']/gi)) {
-        const value = match[1]!.trim();
-        if (/^(javascript|data|vbscript|blob|file):/i.test(value)) problems.push(`${file}: ${value}`);
-        if (/^\/\//.test(value)) problems.push(`${file}: ${value}`);
-      }
-    }
-    expect(problems.slice(0, 5)).toEqual([]);
-  });
+  // 产物层面的危险协议 / 协议相对链接由 tests/build-smoke.test.ts 覆盖：
+  // 那个用例本身依赖 dist，放在必须先构建的 build-smoke 里，避免 npm test 在干净检出时因缺少 dist 失败。
 });
