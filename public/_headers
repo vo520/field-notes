@@ -3,6 +3,11 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  # HSTS：告诉浏览器后续一律走 HTTPS。
+  # 不加 includeSubDomains：本域下的 cms-auth.ytn520.top 由 GitHub 托管，
+  # 若它日后没有可用证书，会被这个头锁死在 HTTPS 而无法回退。
+  # 不加 preload：预加载名单一旦收录无法自行撤回，撤回成本极高。
+  Strict-Transport-Security: max-age=31536000
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable

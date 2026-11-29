@@ -576,6 +576,19 @@ describe('static site build', () => {
       expect(countOpeningTagsWithAttribute(html, 'button', 'data-screenshot-thumbnail')).toBe(1);
     });
 
+    it('ships the security headers with HSTS enabled', () => {
+      const headers = readFileSync('dist/_headers', 'utf8');
+      // 基础安全头必须存在
+      expect(headers).toContain('X-Content-Type-Options: nosniff');
+      expect(headers).toContain('Referrer-Policy: strict-origin-when-cross-origin');
+      expect(headers).toContain('X-Frame-Options: DENY');
+      // HSTS：浏览器后续一律走 HTTPS
+      expect(headers).toMatch(/Strict-Transport-Security:\s*max-age=\d+/);
+      // 不加 includeSubDomains：cms-auth.ytn520.top 由 GitHub 托管，
+      // 被锁死在 HTTPS 且无证书时无法回退
+      expect(headers).not.toMatch(/Strict-Transport-Security:[^\n]*includeSubDomains/);
+    });
+
     it('ships the Sveltia CMS entry with a GitHub backend config', () => {
       expect(existsSync('dist/admin/index.html')).toBe(true);
       expect(existsSync('dist/admin/config.yml')).toBe(true);

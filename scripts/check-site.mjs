@@ -148,6 +148,36 @@ async function checkRobots() {
   }
 }
 
+/**
+ * HTTP → HTTPS 跳转检查。
+ *
+ * 跳转由 Cloudflare 的 zone 级开关「Always Use HTTPS」负责，
+ * Cloudflare Workers Static Assets 的 _redirects 不支持协议级规则（已实测：规则能被解析但不生效）。
+ * 这项检查的价值在于：开关被关掉或被改动时能立刻发现，而不是等到浏览器报「不安全」。
+ */
+async function checkHttpsRedirect() {
+  const httpUrl = base.replace(/^https:/, 'http:');
+  let response;
+  try {
+    response = await fetch(httpUrl, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: { 'user-agent': 'field-notes-site-check' },
+    });
+  } catch (error) {
+    failures.push(`HTTP 入口不可达：${error instanceof Error ? error.message : error}`);
+    return;
+  }
+
+  const location = response.headers.get('location') ?? '';
+  // 期望 301/302/307/308 且 Location 指向 https
+  if (![301, 302, 307, 308].includes(response.status) || !location.startsWith('https://')) {
+    failures.push(
+      `HTTP 未跳转到 HTTPS（状态 ${response.status}）——请在 Cloudflare 开启「Always Use HTTPS」`,
+    );
+  }
+}
+
 async function main() {
   const pages = await collectPages();
   if (pages.length === 0) throw new Error('sitemap 中没有页面');
@@ -171,7 +201,7 @@ async function main() {
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
 
-  await Promise.all([checkRss(), checkRobots()]);
+  await Promise.all([checkRss(), checkRobots(), checkHttpsRedirect()]);
 
   console.log(`检查了 ${totalPages} 个页面，失败 ${failures.length} 项`);
   if (failures.length > 0) {
