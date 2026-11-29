@@ -1299,6 +1299,19 @@ describe('light monochrome layout', () => {
     expect(gallery).toContain('class="project-filter__count" aria-hidden="true"');
   });
 
+  it('keeps screenshot buttons and their data aligned when one entry is malformed', () => {
+    const screenshots = read('src/components/ProjectScreenshots.astro');
+
+    // 裸的 JSON.parse 一旦抛错会让整个 registerPageInit 中断，整页截图组件全废
+    expect(screenshots).toContain('try {');
+    expect(screenshots).toContain("JSON.parse(button.dataset.screenshot ?? '')");
+    expect(screenshots).not.toMatch(/const screenshots = thumbnailButtons\.map\([^)]*JSON\.parse/);
+    // 按钮与数据必须成对收集：只丢数据会让索引错位，点第 3 个缩略图显示第 2 张
+    expect(screenshots).toContain('const thumbnailEntries = Array.from(');
+    expect(screenshots).toContain('const thumbnailButtons = thumbnailEntries.map((entry) => entry.button);');
+    expect(screenshots).toContain('const screenshots = thumbnailEntries.map((entry) => entry.data);');
+  });
+
   it('resets scroll effects and sticky stages when motion preference changes', () => {
     const effects = read('src/lib/scroll-effects.ts');
     const screenshots = read('src/components/ProjectScreenshots.astro');

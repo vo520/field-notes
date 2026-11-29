@@ -151,10 +151,22 @@ const initialProgress = `01 / ${String(screenshots.length).padStart(2, '0')}`;
     const closeButton = gallery.querySelector<HTMLButtonElement>('[data-close-screenshot-dialog]');
     const previousButton = gallery.querySelector<HTMLButtonElement>('[data-previous-screenshot]');
     const nextButton = gallery.querySelector<HTMLButtonElement>('[data-next-screenshot]');
-    const thumbnailButtons = Array.from(
+    // 单个缩略图的数据异常不能拖垮整页：JSON.parse 抛错会让整个 registerPageInit 中断，
+    // 页面上的所有截图组件都不再初始化。
+    // 按钮与数据成对收集：只丢数据会让按钮索引与截图索引错位，
+    // 点第 3 个缩略图显示的却是第 2 张截图。
+    const thumbnailEntries = Array.from(
       gallery.querySelectorAll<HTMLButtonElement>('[data-screenshot-thumbnail]'),
-    );
-    const screenshots = thumbnailButtons.map((button) => JSON.parse(button.dataset.screenshot ?? '') as ScreenshotData);
+    ).flatMap((button) => {
+      try {
+        const parsed = JSON.parse(button.dataset.screenshot ?? '') as ScreenshotData;
+        return parsed && typeof parsed.src === 'string' ? [{ button, data: parsed }] : [];
+      } catch {
+        return [];
+      }
+    });
+    const thumbnailButtons = thumbnailEntries.map((entry) => entry.button);
+    const screenshots = thumbnailEntries.map((entry) => entry.data);
     const scrollStage = gallery.closest<HTMLElement>('[data-screenshot-scroll-stage]');
 
     if (
