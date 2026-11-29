@@ -132,6 +132,30 @@ describe('site index loader', () => {
     expect(store.get('site-index-cache')).toBeUndefined();
   });
 
+  it('rejects entries with a broken item shape from cache and network', async () => {
+    // 只有数组级校验时，null/缺字段元素会穿透到调用方：
+    // 命令面板 .map((item) => item.label) 直接抛错，整块导航不可用。
+    const broken = {
+      pages: [null],
+      articles: [{ href: '/articles/demo/' }],
+      projects: [{ label: 123, href: '/projects/demo/' }],
+      randomTargets: [42],
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => broken,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { loadSiteIndex } = await loadIndexer();
+    await expect(loadSiteIndex()).resolves.toBeNull();
+
+    // 网络层校验通过后写入缓存的合法载荷，也可能被旧版本/手工写坏成同样形状
+    store.set('site-index-cache', JSON.stringify({ data: broken, at: Date.now() }));
+    await expect(loadSiteIndex()).resolves.toBeNull();
+    expect(store.get('site-index-cache')).toBeUndefined();
+  });
+
   it('aborts a stalled request after the timeout and returns null', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     let aborted = false;

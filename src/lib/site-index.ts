@@ -56,13 +56,27 @@ const writeCache = (data: SiteIndex) => {
   }
 };
 
+const isSiteEntry = (value: unknown): value is SiteIndexPage =>
+  Boolean(value)
+  && typeof value === 'object'
+  && typeof (value as SiteIndexPage).label === 'string'
+  && (value as SiteIndexPage).label.length > 0
+  && typeof (value as SiteIndexPage).href === 'string'
+  && (value as SiteIndexPage).href.startsWith('/');
+
 const isSiteIndex = (value: unknown): value is SiteIndex => {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<SiteIndex>;
   return Array.isArray(candidate.pages)
     && Array.isArray(candidate.articles)
     && Array.isArray(candidate.projects)
-    && Array.isArray(candidate.randomTargets);
+    && Array.isArray(candidate.randomTargets)
+    // 数组级校验不够：null/缺字段的元素会穿透到调用方，命令面板
+    // .map((item) => item.label) 直接抛错，整块导航不可用。
+    && candidate.pages.every(isSiteEntry)
+    && candidate.articles.every(isSiteEntry)
+    && candidate.projects.every(isSiteEntry)
+    && candidate.randomTargets.every((target) => typeof target === 'string' && target.startsWith('/'));
 };
 
 /**
