@@ -744,6 +744,16 @@ describe('static site build', () => {
       expect(rss).not.toContain('field-notes.pages.dev');
       // 条目数必须与生产构建可见的文章数一致（草稿不入 RSS）
       expect(rss.match(/<item>/g) ?? []).toHaveLength(visibleMarkdownSlugs('src/content/articles').length);
+      // 全文输出只给最近若干篇，更早的用摘要：全部输出会让 rss.xml 膨胀到 2MB，
+      // 订阅端每次刷新都要整份拉取
+      const rssItems = rss.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+      const fullTextItems = rssItems.filter((item) => item.includes('content:encoded'));
+      expect(fullTextItems.length).toBeLessThanOrEqual(10);
+      expect(fullTextItems.length).toBeGreaterThan(0);
+      // 每条都必须有绝对链接，摘要条目同样要可点
+      for (const item of rssItems) {
+        expect(item).toMatch(/<link>https:\/\/blog\.ytn520\.top\/articles\/[^<]+<\/link>/);
+      }
 
       // 每个有项目的分类都要有静态分类页，避免筛选条链接指向 404
       const projectCategories = new Set(publicProjects.map(({ category }) => category));

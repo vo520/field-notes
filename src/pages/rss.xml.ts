@@ -14,6 +14,16 @@ const stripDarkTokens = (html: string): string =>
     .replace(/--shiki-dark:[^;"']+;?/g, '')
     .replace(/--shiki-dark-bg:[^;"']+;?/g, '');
 
+/**
+ * 全文输出的条数上限。
+ *
+ * 全部文章都输出全文时，单个 rss.xml 会膨胀到 2MB，
+ * 订阅端每次刷新都要整份拉下来——对阅读器是实打实的负担。
+ * 保留全部条目（不丢订阅列表与文章可达性），
+ * 只给最近的若干篇输出全文，其余回退到摘要。
+ */
+const FULL_TEXT_LIMIT = 10;
+
 export async function GET(context: { site?: URL }) {
   const articles = sortByPublishedAt(
     (await getCollection('articles')).filter((entry) => isVisibleEntry(entry, import.meta.env.PROD)),
@@ -38,7 +48,7 @@ export async function GET(context: { site?: URL }) {
       `<atom:link xmlns:atom="http://www.w3.org/2005/Atom" href="${site.origin}/rss.xml" rel="self" type="application/rss+xml" />`,
       lastBuildDate ? `<lastBuildDate>${lastBuildDate.toUTCString()}</lastBuildDate>` : '',
     ].join(''),
-    items: articles.map((article) => ({
+    items: articles.map((article, index) => ({
       title: article.data.title,
       description: article.data.description,
       pubDate: article.data.publishedAt,
@@ -47,8 +57,11 @@ export async function GET(context: { site?: URL }) {
       author: siteConfig.author.name,
       categories: article.data.tags,
       // 全文输出：glob loader 构建期已把 markdown 编译成 HTML（entry.rendered.html），
-      // 经 content:encoded 进入订阅器；个别条目渲染缺失时回退摘要，不出空标签
-      ...(article.rendered?.html ? { content: stripDarkTokens(article.rendered.html) } : {}),
+      // 经 content:encoded 进入订阅器；个别条目渲染缺失时回退摘要，不出空标签。
+      // 只给最近 FULL_TEXT_LIMIT 篇输出全文，更早的用摘要，控制订阅端拉取体积。
+      ...(index < FULL_TEXT_LIMIT && article.rendered?.html
+        ? { content: stripDarkTokens(article.rendered.html) }
+        : {}),
     })),
   });
 }
