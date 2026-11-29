@@ -1242,6 +1242,17 @@ describe('light monochrome layout', () => {
     expect(admin).toContain('border-color: Highlight !important');
     expect(sw).toContain("const CRITICAL_SHELL = ['/', '/404.html']");
     expect(sw).toMatch(/install[\s\S]*?missingCritical\.length > 0[\s\S]*?skipWaiting/);
+
+    // /og/ 与 /images/ 路径稳定但内容随构建变化，必须 stale-while-revalidate：
+    // 否则部署新版本后回访用户长期拿到旧图（URL 没变，SW 却认为命中即最新）
+    expect(sw).toContain("pathname.startsWith('/images/') || pathname.startsWith('/og/')");
+    expect(sw).toMatch(/isContentAsset[\s\S]*?event\.waitUntil\([\s\S]*?refresh\(\)/);
+    // 回源必须绕过浏览器 HTTP 缓存，否则拿到的还是旧内容
+    expect(sw).toContain("fetch(request, { cache: 'reload' })");
+    // 缓存 key 用 URL 字符串：Request 作 key 遇到 Vary 头会匹配不上
+    expect(sw).toContain('cache.put(url.origin + url.pathname, copy)');
+    // /_astro/* 文件名带内容 hash，命中即最新，仍是纯 cache-first
+    expect(sw).toMatch(/if \(cached\) return cached;/);
   });
 
   it('keeps client-side navigation state from leaking across pages', () => {

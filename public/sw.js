@@ -58,6 +58,14 @@ async function pruneCache() {
 
 const isStatic = (pathname) =>
   pathname.startsWith('/_astro/') || pathname.startsWith('/images/') || pathname.startsWith('/og/');
+/**
+ * 内容型静态资源：路径稳定但内容会随构建变化
+ * （/og/ 由 generate-og.mjs 重新生成，/images/ 是可替换的项目封面）。
+ * 它们必须走「先给缓存、后台回源更新」，否则部署新版本后
+ * 回访用户会一直拿到旧图——URL 没变，SW 却认为命中就是最新。
+ */
+const isContentAsset = (pathname) =>
+  pathname.startsWith('/images/') || pathname.startsWith('/og/');
 // 全站清单随内容发布变化，交给网络优先拿最新；这里直接交给浏览器，不进 SW 缓存
 const isDynamic = (pathname) =>
   pathname.startsWith('/pagefind/')
@@ -73,17 +81,43 @@ self.addEventListener('fetch', (event) => {
   if (isDynamic(url.pathname)) return;
 
   if (isStatic(url.pathname)) {
+    const contentAsset = isContentAsset(url.pathname);
+    // 回源并更新缓存。
+    // cache: 'reload' 必须显式指定：默认 fetch 会命中浏览器 HTTP 缓存，
+    // 拿到的还是旧内容，缓存就永远停在部署前的那一版。
+    const refresh = () =>
+      fetch(request, { cache: 'reload' }).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          // 用 URL 字符串作 key：Request 作 key 时若带 Vary 头会匹配不上，
+          // cache.put 会抛 InvalidStateError 且异常被吞掉，缓存就永远停在旧内容。
+          caches.open(CACHE)
+            .then((cache) => cache.put(url.origin + url.pathname, copy))
+            .then(pruneCache)
+            .catch(() => undefined);
+        }
+        return response;
+      });
+
+    // caches.match 必须同步调用，waitUntil 也必须在事件分发期间同步挂上：
+    // 放进 .then() 里调用会因 dispatch 标志已清除而抛 InvalidStateError。
+    const cachedPromise = caches.match(request);
+
+    if (contentAsset) {
+      // 内容型资源（/og/、/images/）：路径稳定但内容随构建变化。
+      // 命中缓存先返回给用户，后台回源把缓存换成最新；
+      // 未命中则由 respondWith 里的 refresh 直接回源并写入缓存。
+      event.waitUntil(
+        cachedPromise
+          .then(() => refresh().then(() => undefined))
+          .catch(() => undefined),
+      );
+    }
+
     event.respondWith(
-      caches.match(request).then((cached) => {
+      cachedPromise.then((cached) => {
         if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            // 写入新条目后顺手裁剪，把缓存体积始终压在上限内
-            caches.open(CACHE).then((cache) => cache.put(request, copy)).then(pruneCache).catch(() => undefined);
-          }
-          return response;
-        }).catch(() => {
+        return refresh().catch(() => {
           // 走到这里说明缓存里没有且网络也不通：
           // 之前返回 cached 会得到 undefined（cached 必然为空），
           // event.respondWith(undefined) 会抛 TypeError，这里必须给一个合法 Response
