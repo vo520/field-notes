@@ -1286,6 +1286,20 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
+  it('keeps an article outline reachable on narrow screens', () => {
+    const layout = read('src/layouts/ArticleLayout.astro');
+    const toc = read('src/components/TableOfContents.astro');
+
+    // 窄屏下 .toc 被整体隐藏（侧栏与悬浮轨都不可用），
+    // 内嵌目录就成了唯一章节入口，不能再按标题数量把它一起隐藏掉。
+    expect(toc).toMatch(/@media \(max-width: 1024px\), \(pointer: coarse\)[\s\S]*?\.toc \{ display: none; \}/);
+    expect(layout).not.toContain('INLINE_TOC_MIN');
+    expect(layout).toContain('const showInlineToc = inlineTocItems.length >= 2;');
+
+    // 内嵌目录在触屏上要有足够的点击高度
+    expect(layout).toMatch(/@media \(pointer: coarse\)[\s\S]*?\.inline-toc li a[\s\S]*?min-height: 44px/);
+  });
+
   it('keeps focus rings visible and live regions narrowly scoped', () => {
     const gallery = read('src/components/ProjectGallery.astro');
     const toc = read('src/components/TableOfContents.astro');

@@ -54,10 +54,12 @@ const { data } = article;
 const date = formatLongDate(data.publishedAt);
 const readingTime = estimateReadingTime(article.body ?? '');
 const wordCount = estimateWordCount(article.body ?? '');
-// 长文才给内嵌目录：标题太少时侧栏目录已够用，正文开头再放一份反而冗余
-const INLINE_TOC_MIN = 8;
+// 内嵌目录在窄屏是唯一的章节入口：
+// 侧栏目录在 ≤1024px / 粗指针设备下被 .toc { display: none } 整体隐藏，
+// 若这里也按阈值隐藏，标题不多的文章在手机上就完全没有目录。
+// 桌面端侧栏目录仍然可用，内嵌目录是折叠态，不占多少版面。
 const inlineTocItems = headings.filter((heading) => heading.depth === 2);
-const showInlineToc = inlineTocItems.length >= INLINE_TOC_MIN;
+const showInlineToc = inlineTocItems.length >= 2;
 const breadcrumbList = breadcrumbsItems.length > 0 ? {
   '@type': 'BreadcrumbList',
   itemListElement: breadcrumbsItems.map((item, index) => ({
