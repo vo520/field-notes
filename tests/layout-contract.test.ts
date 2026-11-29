@@ -1297,6 +1297,40 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
+  it('restores scroll position and focus after client-side navigation', () => {
+    const layout = read('src/layouts/BaseLayout.astro');
+
+    // Astro 的路由器在恢复滚动前会先 scrollTo(0,0)，触发 scrollend，
+    // 而它的 onScrollEnd 又把当时的滚动位置写回 history.state，
+    // 于是「要恢复的位置」被自己覆盖。站点自己按 pathname 记录位置。
+    expect(layout).toContain("const SCROLL_KEY = 'site-scroll-positions'");
+    expect(layout).toContain("window.addEventListener('popstate'");
+    expect(layout).toMatch(/astro:after-swap[\s\S]{0,400}?restoreScroll\(\)/);
+
+    // 导航后焦点掉回 body：键盘用户按 Tab 会从页头重新开始，位置全丢。
+    // 移到新页面的主标题，读屏会顺带读出标题。
+    expect(layout).toMatch(/astro:after-swap[\s\S]{0,600}?main h1, main h2/);
+    expect(layout).toContain("heading.focus({ preventScroll: true })");
+
+    // 这些监听器必须跨导航存活：
+    // 放进 registerPageInit 的话，cleanup 会在 before-swap 时移除它们，
+    // 导航之后反而收不到事件。after-swap 的注册处不应落在 registerPageInit 块内。
+    // 用「与 registerPageInit 同缩进的闭合括号」定位块尾，避免匹配到嵌套的 })。
+    const lines = layout.split('\n');
+    const startLine = lines.findIndex((line) => line.includes('registerPageInit(() => {'));
+    const indent = lines[startLine]!.search(/\S/);
+    const endLine = lines.findIndex((line, index) =>
+      index > startLine && line.search(/\S/) === indent && line.trim() === '});');
+    // body 脚本里的两处（滚动恢复与焦点移动）必须在 registerPageInit 块之外
+    const afterSwapLines = lines
+      .map((line, index) => (line.includes("document.addEventListener('astro:after-swap'") ? index : -1))
+      .filter((index) => index > startLine);
+    expect(afterSwapLines.length).toBeGreaterThanOrEqual(2);
+    for (const line of afterSwapLines) {
+      expect(line).toBeGreaterThan(endLine);
+    }
+  });
+
   it('keeps bookmark state consistent across tabs and concurrent writes', () => {
     const card = read('src/components/ContentCard.astro');
     const bookmarks = read('src/pages/bookmarks.astro');

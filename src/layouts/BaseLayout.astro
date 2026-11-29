@@ -173,6 +173,85 @@ const structuredData = {
           stopScrollEffects();
         };
       });
+
+      // —— 后退时的滚动位置校正 ——
+      // Astro 的路由器在恢复滚动前会先 scrollTo(0,0)，这会触发 scrollend，
+      // 而它的 onScrollEnd 又把当时的滚动位置写回 history.state，
+      // 于是「要恢复的位置」被自己覆盖成 0 或别的值。
+      // 这里自己按 pathname 记录位置，popstate 后再校正回去。
+      //
+      // 整段放在 registerPageInit 之外：模块脚本只加载一次，天然跨导航存活。
+      // 放进 init 里的话，cleanup 会在 before-swap 时移除这些监听器，
+      // 导航之后反而收不到事件——这类「跨导航常驻」的逻辑不能随页面清理。
+      {
+        const SCROLL_KEY = 'site-scroll-positions';
+        const readScrollMap = (): Record<string, number> => {
+          try {
+            const raw = JSON.parse(localStorage.getItem(SCROLL_KEY) ?? '{}');
+            return raw && typeof raw === 'object' ? raw : {};
+          } catch { return {}; }
+        };
+        let restoreTarget: { path: string; y: number } | null = null;
+
+        const recordScroll = () => {
+          if (restoreTarget) return; // 恢复过程中不记录，否则会覆盖掉目标值
+          try {
+            const all = readScrollMap();
+            all[location.pathname] = Math.round(window.scrollY);
+            localStorage.setItem(SCROLL_KEY, JSON.stringify(all));
+          } catch { /* ignore */ }
+        };
+
+        const restoreScroll = () => {
+          if (!restoreTarget) return;
+          const { path, y } = restoreTarget;
+          if (location.pathname !== path) { restoreTarget = null; return; }
+          if (Math.abs(window.scrollY - y) < 4) { restoreTarget = null; return; }
+          window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+        };
+
+        // 记录滚动位置：滚动停止时写，避免高频写存储
+        let scrollTimer = 0;
+        window.addEventListener('scroll', () => {
+          window.clearTimeout(scrollTimer);
+          scrollTimer = window.setTimeout(recordScroll, 200);
+        }, { passive: true });
+
+        // 离开页面前记录当前页面的位置
+        window.addEventListener('pagehide', recordScroll);
+
+        // popstate 说明是历史导航：目标位置取自本地记录
+        window.addEventListener('popstate', () => {
+          const map = readScrollMap();
+          const y = map[location.pathname];
+          restoreTarget = typeof y === 'number' ? { path: location.pathname, y } : null;
+        });
+
+        document.addEventListener('astro:after-swap', () => {
+          restoreScroll();
+          // 内容渲染与图片解码是异步的，等一帧再校正一次
+          requestAnimationFrame(restoreScroll);
+        });
+        // 图片加载完会让文档变高，此时再校正一次
+        window.addEventListener('load', restoreScroll, { once: true });
+      }
+
+      // —— 客户端导航后把焦点移到新页面 ——
+      // Astro 只用 aria-live 播报新页面标题，焦点仍留在被替换掉的旧节点上，
+      // 结果就是焦点掉回 body：键盘用户按下 Tab 会从页头重新开始，丢失位置。
+      // 这里把焦点移到新页面的主标题，读屏会顺带读出标题内容。
+      document.addEventListener('astro:after-swap', () => {
+        requestAnimationFrame(() => {
+          // 焦点在 body 或落在已被替换掉的旧节点上时才移动：
+          // 此时键盘用户的位置已经丢失，必须给一个新落点。
+          const active = document.activeElement;
+          if (active && active !== document.body && active.isConnected) return;
+          const heading = document.querySelector<HTMLElement>('main h1, main h2');
+          if (!heading) return;
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        });
+      });
     </script>
     {readingProgress && <ReadingProgress minutes={readingMinutes} />}
     <a class="skip-link" href="#main-content">{siteConfig.ui.skipLink}</a>
