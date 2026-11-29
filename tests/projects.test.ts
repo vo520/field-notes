@@ -87,6 +87,16 @@ describe('project publishing rules', () => {
       expect(isPublishableProject(draft)).toBe(false);
     });
 
+    it('does not crash on a non-string category from raw frontmatter', () => {
+      // OG 脚本读取的是未过 schema 的原始 frontmatter：数值/布尔分类不该中断整站构建
+      for (const category of [123, true, { name: 'Web' }]) {
+        expect(() => getProjectPublishingIssues(
+          { category: category as never, cover: '/og/root.png', repoUrl: 'https://github.com/a/b' },
+          { categories: ['Web'] },
+        )).not.toThrow();
+      }
+    });
+
     it('accepts a public project with a local cover and GitHub repository', () => {
       const project = projectSchema.parse({
         ...baseProject,

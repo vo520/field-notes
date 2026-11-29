@@ -9,6 +9,11 @@ import { z } from 'astro/zod';
  * 正则要求斜杠后不能再跟斜杠或反斜杠。
  */
 export const SITE_PATH_RE = /^\/(?![/\\])/;
+// URL 解析器会静默剥离路径里的 ASCII 控制字符："/\t//evil.com" 经 new URL 后变成
+// "//evil.com"（外站）。站内路径里绝不该出现这些字符，单独拦一道。
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/;
 
-/** 站内路径（必须是 / 开头，且不是协议相对 URL） */
-export const sitePath = () => z.string().regex(SITE_PATH_RE, '必须是以 / 开头的站内路径（不能是 // 或 /\\ 开头的外站地址）');
+/** 站内路径（必须是 / 开头，且不是协议相对 URL、不含控制字符） */
+export const sitePath = () => z.string()
+  .regex(SITE_PATH_RE, '必须是以 / 开头的站内路径（不能是 // 或 /\\ 开头的外站地址）')
+  .refine((value) => !CONTROL_CHARS_RE.test(value), '站内路径不能包含控制字符');

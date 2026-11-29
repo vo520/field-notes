@@ -18,6 +18,8 @@ export interface BookmarkEntry {
 
 export const BOOKMARK_KEY = 'site-bookmarks';
 const ENTRY_PREFIX = 'site-bookmark:';
+/** 一次性迁移标记：区分「从未用过新格式」（需从聚合键迁移）与「曾迁移过、只是当前收藏已删空」 */
+const MIGRATED_KEY = 'site-bookmarks-migrated';
 
 const entryKey = (href: string) => `${ENTRY_PREFIX}${encodeURIComponent(href)}`;
 
@@ -37,7 +39,13 @@ function loadEntries(): BookmarkEntry[] {
     }
   } catch { /* 存储不可用时返回空 */ }
 
-  if (!found) {
+  // 旧格式迁移必须只做一次。删除最后一条收藏后同样没有独立 key，若无标记会把
+  // 聚合键里尚未刷新的旧数组重新灌回，导致「删不掉」；标记把这两种状态区分开。
+  // 存储不可用时按「已迁移」处理，避免在此处抛错（原遍历循环已有同样的容错）。
+  const migrated = (() => {
+    try { return localStorage.getItem(MIGRATED_KEY) !== null; } catch { return true; }
+  })();
+  if (!found && !migrated) {
     // 旧格式迁移：仍只有 site-bookmarks 一份数组
     try {
       const raw = JSON.parse(localStorage.getItem(BOOKMARK_KEY) ?? '[]');
@@ -50,6 +58,9 @@ function loadEntries(): BookmarkEntry[] {
         }
       }
     } catch { /* ignore */ }
+    // 无论聚合键有没有数据，都标记迁移已完成：空聚合键的新用户下次收藏走新格式写入，
+    // 之后删空也不会被当成「从未迁移」而重新读聚合键。
+    try { localStorage.setItem(MIGRATED_KEY, '1'); } catch { /* ignore */ }
   }
   return entries;
 }
@@ -88,6 +99,9 @@ if (typeof window !== 'undefined') {
  * 聚合视图随后从所有独立 key 重建，因此并发写入后两条都在。
  */
 export function toggleBookmark(entry: BookmarkEntry): boolean {
+  // 任何一次写操作都意味着已进入新格式体系：先落迁移标记，
+  // 这样随后删空时 loadEntries 不会把尚未刷新的聚合键当成「待迁移旧数据」灌回。
+  try { localStorage.setItem(MIGRATED_KEY, '1'); } catch { /* ignore */ }
   const exists = (() => {
     try { return localStorage.getItem(entryKey(entry.href)) !== null; } catch { return false; }
   })();

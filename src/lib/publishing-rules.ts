@@ -62,7 +62,12 @@ export function getProjectPublishingIssues(
   // 就会出现「后台保存能通过、构建却按未知分类跳过项目」。
   // 全空白保留原值，仍按「不在清单里」处理。
   const categories = options.categories;
-  const categoryName = project.category?.trim() || project.category;
+  // 原始 frontmatter 里 category 可能是数字/布尔（如误写 category: 123），直接 .trim() 或
+  // toTagSlug() 都会抛错中断整站构建；非字符串按「未提供」处理（与 schema 侧一致），
+  // 不让单条错误内容打挂全站。
+  const categoryName = typeof project.category === 'string'
+    ? project.category.trim() || project.category
+    : '';
   // 与筛选条、分类页、后台保存校验共用 toTagSlug 口径：
   // 大小写/全半角差异视为同一分类，避免后台保存通过却被构建期按旧口径跳过项目。
   if (
