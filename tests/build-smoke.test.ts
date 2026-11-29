@@ -905,6 +905,40 @@ describe('static site build', () => {
       expect(eventAttrs, eventAttrs.slice(0, 3).join('\n')).toEqual([]);
     });
 
+    it('keeps every noindex page covered by the site check script', () => {
+      // 产物级的对照断言放在这里而不是单测里：
+      // npm test 必须在无 dist 的干净检出下通过，依赖构建产物的断言放 build-smoke。
+      const script = readFileSync('scripts/check-site.mjs', 'utf8');
+      const extraBlock = /const extraPages\s*=\s*\[([\s\S]*?)\]/.exec(script)?.[1] ?? '';
+      expect(extraBlock, '巡检脚本里找不到 extraPages 列表').not.toBe('');
+      const extraPaths = [...extraBlock.matchAll(/\$\{base\}([^'"`]+)|'(\/[^']+)'/g)].map((match) => match[1] ?? match[2]);
+
+      const noindexPages: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) walk(path);
+          else if (entry.name.endsWith('.html')) {
+            const html = readFileSync(path, 'utf8');
+            if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) {
+              noindexPages.push(`/${relative('dist', path).replace(/index\.html$/, '').replace(/\.html$/, '')}`);
+            }
+          }
+        }
+      };
+      walk('dist');
+
+      expect(noindexPages.length, '应至少存在 noindex 页面').toBeGreaterThan(0);
+      for (const page of noindexPages) {
+        // 404 走 /404.html，其余按目录形式出现
+        const needle = page === '/404' ? '/404.html' : `${page}/`;
+        expect(
+          extraPaths.some((path) => path === needle || path === needle.replace(/\/$/, '')),
+          `巡检未覆盖 noindex 页面 ${page}（extraPages: ${extraPaths.join(', ')}）`,
+        ).toBe(true);
+      }
+    });
+
     it('ships no system metadata files in the build output', () => {
       // public/ 下的 .DS_Store 会被 Astro 原样拷贝进 dist/ 并发布到线上，
       // 暴露目录结构且随本地浏览不断变动；构建前由 scripts/clean-macos-artifacts.mjs 清理。

@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
@@ -37,38 +36,46 @@ describe('线上巡检脚本', () => {
   });
 
   it('巡检覆盖所有 noindex 页面，不让后台子页悄悄脱管', () => {
-    // 直接比对产物里的 noindex 页面与巡检的 extraPages：
-    // 两个清单必须完全对齐，否则某个 noindex 页永远不会被检查。
-    const noindexPages: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (entry.name.endsWith('.html')) {
-          const html = readFileSync(path, 'utf8');
-          if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) {
-            noindexPages.push(`/${relative('dist', path).replace(/index\.html$/, '').replace(/\.html$/, '')}`);
-          }
-        }
-      }
-    };
-    walk('dist');
-
-    expect(noindexPages.length, '应至少存在 noindex 页面').toBeGreaterThan(0);
+    // 本用例只读源码，不碰 dist：npm test 必须能在无构建产物的干净检出下通过。
+    // 产物级的对照断言放在 tests/build-smoke.test.ts（先构建后运行）。
     const script = read('scripts/check-site.mjs');
 
-    // 必须从 extraPages 数组本身取值比对：只看脚本全文里「提到过」某个路径
+    // 从 extraPages 数组本身取值：只看脚本全文里「提到过」某个路径
     // 是假阳性——路径出现在别处（注释、其它数组）同样会通过。
     const extraBlock = /const extraPages\s*=\s*\[([\s\S]*?)\]/.exec(script)?.[1] ?? '';
     expect(extraBlock, '巡检脚本里找不到 extraPages 列表').not.toBe('');
     const extraPaths = [...extraBlock.matchAll(/\$\{base\}([^'"`]+)|'(\/[^']+)'/g)].map((match) => match[1] ?? match[2]);
 
-    for (const page of noindexPages) {
-      // 404 走 /404.html，其余按目录形式出现
-      const needle = page === '/404' ? '/404.html' : `${page}/`;
+    expect(extraPaths.length, 'extraPages 应至少包含若干页面').toBeGreaterThan(0);
+    // 后台有第二个页面（评论审核）：只写 '/admin/' 断言无法区分它是否被覆盖
+    expect(extraPaths.some((path) => path === '/admin/review/')).toBe(true);
+
+    // 源码里声明为 noindex 的页面必须都在 extraPages 里。
+    // 页面清单从源码推导：<BaseLayout ... noindex> 的路由。
+    const noindexRoutes = new Set<string>();
+    const routeFiles = [
+      'src/pages/search.astro',
+      'src/pages/bookmarks.astro',
+      'src/pages/admin/index.astro',
+      'src/pages/admin/review.astro',
+    ];
+    for (const file of routeFiles) {
+      const source = read(file);
+      if (/\bnoindex\b/.test(source)) {
+        const route = file
+          .replace(/^src\/pages\//, '')
+          .replace(/\.astro$/, '')
+          .replace(/index$/, '');
+        noindexRoutes.add(route === '' ? '/' : `/${route}`);
+      }
+    }
+    expect(noindexRoutes.size, '应至少存在一个 noindex 路由').toBeGreaterThan(0);
+
+    for (const route of noindexRoutes) {
+      const needle = route === '/' ? '/' : `${route}/`;
       expect(
         extraPaths.some((path) => path === needle || path === needle.replace(/\/$/, '')),
-        `巡检未覆盖 noindex 页面 ${page}（extraPages: ${extraPaths.join(', ')}）`,
+        `巡检未覆盖 noindex 页面 ${route}（extraPages: ${extraPaths.join(', ')}）`,
       ).toBe(true);
     }
   });
