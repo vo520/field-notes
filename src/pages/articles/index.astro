@@ -9,6 +9,7 @@ import {
   getArticleChapterSlug,
   groupArticlesIntoSeries,
   groupBySlug,
+  getArticleChapterIssue,
   isPublishedProject,
   isVisibleEntry,
   sortByPublishedAt,
@@ -30,6 +31,16 @@ const series = groupArticlesIntoSeries(
   copy.chapters,
   copy.uncategorizedChapterTitle,
 );
+
+// 章节短名写错不会让构建失败（单条内容不该打挂整站），
+// 但文章会静默落进「未分组章节」，列表结构被悄悄改掉——这里给出可定位的告警。
+const knownChapterSlugs = new Set(copy.chapters.map((chapter) => toTagSlug(chapter.slug)));
+for (const article of articles) {
+  const issue = getArticleChapterIssue(article, knownChapterSlugs);
+  if (issue) {
+    console.warn(`[articles] 文章 "${article.id}" 的章节归属无效：${issue}（文章照常发布，会落进「${copy.uncategorizedChapterTitle}」）`);
+  }
+}
 
 const readingMinutes = (article: (typeof articles)[number]) => estimateReadingTime(article.body ?? '');
 

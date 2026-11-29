@@ -192,6 +192,24 @@ interface ChapterLinked {
   };
 }
 
+/**
+ * 构建期一致性检查：章节短名不在 articles.json 的 chapters 清单里时给出可定位的原因。
+ *
+ * 与项目关联同一口径——写错不会让构建失败（单条内容不该打挂整站），
+ * 但会静默落进「未分组章节」，列表页结构被悄悄改掉。
+ */
+export function getArticleChapterIssue(
+  article: ChapterLinked,
+  chapterSlugs: ReadonlySet<string>,
+): string | undefined {
+  const slug = article.data.chapter?.trim();
+  if (!slug) return undefined;
+  const normalized = toTagSlug(slug);
+  return chapterSlugs.has(normalized)
+    ? undefined
+    : `chapter: 章节短名 "${slug}" 不在 articles.json 的 chapters 清单里`;
+}
+
 export interface ArticleSection<T> {
   key: string;
   title: string;
