@@ -1261,6 +1261,12 @@ describe('light monochrome layout', () => {
     expect(sw).toContain('cache.put(url.origin + url.pathname, copy)');
     // /_astro/* 文件名带内容 hash，命中即最新，仍是纯 cache-first
     expect(sw).toMatch(/if \(cached\) return cached;/);
+
+    // 内容型资源缓存未命中时，后台刷新与 respondWith 回源必须共用同一个请求；
+    // 各调一次 refresh() 会让首访每张图/OG 图发两遍网络请求并并发写缓存。
+    expect(sw).toContain('const refreshPromise = contentAsset ? refresh() : null;');
+    expect(sw).toContain('(refreshPromise ?? refresh()).then(() => undefined).catch(() => undefined)');
+    expect(sw).toContain('return (refreshPromise ?? refresh()).catch(() => Response.error());');
   });
 
   it('keeps client-side navigation state from leaking across pages', () => {

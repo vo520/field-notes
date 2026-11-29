@@ -103,26 +103,21 @@ self.addEventListener('fetch', (event) => {
     // 放进 .then() 里调用会因 dispatch 标志已清除而抛 InvalidStateError。
     const cachedPromise = caches.match(request);
 
+    // 内容型资源（/og/、/images/）命中缓存也要后台回源更新；未命中时
+    // respondWith 需要同一个回源结果。两处各调 refresh() 会并发两次网络请求。
+    const refreshPromise = contentAsset ? refresh() : null;
+
     if (contentAsset) {
-      // 内容型资源（/og/、/images/）：路径稳定但内容随构建变化。
-      // 命中缓存先返回给用户，后台回源把缓存换成最新；
-      // 未命中则由 respondWith 里的 refresh 直接回源并写入缓存。
       event.waitUntil(
-        cachedPromise
-          .then(() => refresh().then(() => undefined))
-          .catch(() => undefined),
+        (refreshPromise ?? refresh()).then(() => undefined).catch(() => undefined),
       );
     }
 
     event.respondWith(
       cachedPromise.then((cached) => {
         if (cached) return cached;
-        return refresh().catch(() => {
-          // 走到这里说明缓存里没有且网络也不通：
-          // 之前返回 cached 会得到 undefined（cached 必然为空），
-          // event.respondWith(undefined) 会抛 TypeError，这里必须给一个合法 Response
-          return Response.error();
-        });
+        // 缓存空且网络不通时不能返回 undefined（respondWith 会抛 TypeError），必须给合法 Response
+        return (refreshPromise ?? refresh()).catch(() => Response.error());
       }),
     );
     return;
