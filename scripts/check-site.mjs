@@ -55,6 +55,22 @@ async function collectPages() {
   return [...pages];
 }
 
+/** CMS 后台壳层的专属判定：结构与内容页不同，只校验它真正承载的能力。 */
+function checkAdminPage(url, text) {
+  if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(text)) {
+    failures.push(`${url} 后台页缺少 noindex`);
+  }
+  if (!/sveltia-cms\.js/i.test(text)) {
+    failures.push(`${url} 缺少 CMS 后台脚本`);
+  }
+  // repo/branch 由服务端注入到 body：缺失会让分类保存校验静默失效
+  const repo = text.match(/data-cms-repo="([^"]*)"/)?.[1];
+  const branch = text.match(/data-cms-branch="([^"]*)"/)?.[1];
+  if (!repo || !branch) {
+    failures.push(`${url} 缺少仓库配置注入（data-cms-repo / data-cms-branch）`);
+  }
+}
+
 async function checkPage(url) {
   const { response, text } = await fetchText(url);
   if (response.status !== 200) {
@@ -66,17 +82,30 @@ async function checkPage(url) {
     failures.push(`${url} content-type 不是 text/html`);
   }
 
+  // CMS 后台壳层不套用整站布局：没有 h1/description/JSON-LD 是刻意设计，
+  // 只校验它真正承载的东西——后台脚本可达、仓库配置已注入、且必须保持 noindex。
+  if (url.endsWith('/admin/')) {
+    checkAdminPage(url, text);
+    return;
+  }
+
   const h1Count = matches(text, /<h1\b/g).length;
   if (h1Count !== 1) {
     failures.push(`${url} 的 h1 数量为 ${h1Count}`);
   }
 
+  // 收录页必须自指 canonical；noindex 页面刻意不带（带上等于向搜索引擎声明该地址是规范地址），
+  // 对它们一律要求 canonical 会让巡检长期误报，掩盖真实故障。
+  const isNoindex = /<meta\s+name="robots"\s+content="[^"]*noindex/i.test(text);
+
   for (const [label, pattern] of [
     ['title', /<title>[^<]+<\/title>/],
     ['description', /<meta name="description" content="[^"]+"/],
-    ['canonical', /<link rel="canonical" href="[^"]+"/],
   ]) {
     if (!pattern.test(text)) failures.push(`${url} 缺少 ${label}`);
+  }
+  if (!isNoindex && !/<link rel="canonical" href="[^"]+"/.test(text)) {
+    failures.push(`${url} 缺少 canonical`);
   }
 
   // JSON-LD：每个页面都注入结构化数据，缺失或非法会让富摘要静默失效
@@ -124,8 +153,8 @@ async function main() {
   if (pages.length === 0) throw new Error('sitemap 中没有页面');
   if (pages.length > MAX_PAGES) throw new Error(`页面数 ${pages.length} 超过上限 ${MAX_PAGES}`);
 
-  // sitemap 排除但用户可达的页面（搜索页）与 404 页也要巡检
-  const extraPages = [`${base}/search/`, `${base}/404.html`];
+  // sitemap 排除但用户可达的页面（搜索页、收藏页、404 页、后台）也要巡检
+  const extraPages = [`${base}/search/`, `${base}/bookmarks/`, `${base}/404.html`, `${base}/admin/`];
   const queue = [...pages, ...extraPages];
   const totalPages = queue.length;
 
