@@ -354,6 +354,11 @@ describe('light monochrome layout', () => {
     // 索引不可用要与「搜不到」区分：Pagefind 拉不到分块时不抛异常，只返回 0 条
     expect(search).toContain('const isIndexReachable = async (): Promise<boolean> => {');
     expect(search).toContain('if (data.length === 0 && !(await isIndexReachable())) {');
+    // 索引探测包含一次网络请求：等待期间用户可能已输入新查询。
+    // 旧请求恢复后必须再校验一次请求序号，否则会用过期结果覆盖新结果。
+    expect(search).toContain(
+      'if (data.length === 0 && !(await isIndexReachable())) {\n          if (currentRequest !== requestId) return;',
+    );
     expect(search).toContain("copy('msgOfflineError')");
     // 面向访客的错误文案不该含构建指引，开发提示单独走 devError
     expect(search).toContain('const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;');

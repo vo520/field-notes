@@ -332,7 +332,10 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
         if (currentRequest !== requestId) return;
         // Pagefind 拉不到索引分块时不会抛异常，只返回 0 条结果。
         // 直接走空结果分支会让用户以为「没搜到」，实际是索引不可用（离线最常见）。
+        // 可达性探测是一次网络请求：等待期间用户可能又输入了新查询。
+        // 旧请求恢复后不能再改 DOM，否则过期结果会覆盖新查询的状态。
         if (data.length === 0 && !(await isIndexReachable())) {
+          if (currentRequest !== requestId) return;
           results?.replaceChildren();
           resultLinks = [];
           activeIndex = -1;
@@ -341,6 +344,9 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
           setStatus(navigator.onLine ? copy('msgError') : copy('msgOfflineError'));
           return;
         }
+        // 即使索引可达（探测命中缓存、没有 await），也要防新查询已经发出：
+        // 空结果分支之外的渲染路径同样不能让旧请求覆盖新结果。
+        if (currentRequest !== requestId) return;
         resultStatus(renderResults(data), query);
       } catch {
         if (currentRequest !== requestId) return;
