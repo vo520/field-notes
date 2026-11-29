@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "node scripts/generate-og.mjs && astro build && pagefind --site dist",
+    "build": "node scripts/clean-macos-artifacts.mjs && node scripts/generate-og.mjs && astro build && pagefind --site dist",
     "preview": "astro preview",
     "deploy": "npm run build && wrangler deploy",
     "check": "astro check",

@@ -56,6 +56,21 @@ describe('内容与数据一致性', () => {
     expect(empty).toEqual([]);
   });
 
+  it('章节清单里的短名不重复', () => {
+    const chapters = (JSON.parse(readFileSync('src/data/articles.json', 'utf8')) as {
+      articlesPage: { chapters: { slug: string }[] };
+    }).articlesPage.chapters;
+    const seen = new Set<string>();
+    const duplicates: string[] = [];
+    for (const chapter of chapters) {
+      const slug = toTagSlug(chapter.slug);
+      if (seen.has(slug)) duplicates.push(chapter.slug);
+      seen.add(slug);
+    }
+    // 重复短名会让同一篇文章落进两个章节，系列里出现两次、翻页指向自己
+    expect(duplicates).toEqual([]);
+  });
+
   it('文章关联的项目全部存在', () => {
     const projectSlugs = new Set(
       markdownFiles(join(CONTENT, 'projects')).map((name) => toTagSlug(name.replace(/\.mdx?$/, ''))),

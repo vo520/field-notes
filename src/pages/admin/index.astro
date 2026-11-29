@@ -93,6 +93,7 @@ if (!cmsRepo || !cmsBranch) {
         normalizeCategories,
         type ProjectCategoryUsage,
       } from '../../lib/project-category-guard';
+      import { getChapterSlugErrorMessage } from '../../lib/article-chapter-guard';
       import { isPublishableProject } from '../../lib/publishing-rules';
 
       // 双向校验都读仓库里的最新数据：保存项目时比对分类清单，保存清单时反查有没有项目还在用。
@@ -400,11 +401,37 @@ if (!cmsRepo || !cmsBranch) {
         throw new Error(message);
       }
 
+      /**
+       * 章节清单的短名唯一性校验：短名重复时同一篇文章会落进两个章节，
+       * 系列的「下一篇」会指向自己。构建期已做兜底（保留首次出现），
+       * 这里在保存时当场拦下，让编辑者立刻知道哪里填重了。
+       */
+      function guardChapterSlugs({ entry }: { entry?: unknown }) {
+        const raw = entry as { toJS?: () => unknown } | undefined;
+        const plain = (typeof raw?.toJS === 'function' ? raw.toJS() : raw) as
+          | { collection?: unknown; data?: { articlesPage?: { chapters?: unknown } } }
+          | undefined;
+
+        // 只处理「站点信息」里的文章页配置（章节清单写在 articles.json）
+        const chapters = plain?.data?.articlesPage?.chapters;
+        if (!Array.isArray(chapters)) return;
+
+        const message = getChapterSlugErrorMessage(chapters as { slug?: unknown }[]);
+        if (!message) {
+          hideCategoryError();
+          return;
+        }
+
+        showCategoryError(message);
+        throw new Error(message);
+      }
+
       const cms = (window as unknown as { CMS?: SveltiaCms }).CMS;
       if (cms?.registerEventListener) {
         cms.registerEventListener({ name: 'preSave', handler: guardProjectCategory });
         cms.registerEventListener({ name: 'preSave', handler: guardArticleProject });
         cms.registerEventListener({ name: 'preSave', handler: guardSettingsCategories });
+        cms.registerEventListener({ name: 'preSave', handler: guardChapterSlugs });
       } else {
         console.warn('[admin] 未找到 Sveltia CMS，分类保存校验未启用');
       }

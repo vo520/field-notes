@@ -868,6 +868,22 @@ describe('static site build', () => {
       expect(eventAttrs, eventAttrs.slice(0, 3).join('\n')).toEqual([]);
     });
 
+    it('ships no system metadata files in the build output', () => {
+      // public/ 下的 .DS_Store 会被 Astro 原样拷贝进 dist/ 并发布到线上，
+      // 暴露目录结构且随本地浏览不断变动；构建前由 scripts/clean-macos-artifacts.mjs 清理。
+      const artifacts: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) walk(path);
+          else if (['.DS_Store', 'Thumbs.db', 'desktop.ini'].includes(entry.name)) artifacts.push(path);
+        }
+      };
+      walk('dist');
+
+      expect(artifacts, artifacts.slice(0, 3).join('\n')).toEqual([]);
+    });
+
     it('keeps JSON-LD parseable and free of literal angle brackets', () => {
       const htmlFiles: string[] = [];
       const walk = (dir: string) => {

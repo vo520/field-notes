@@ -244,7 +244,12 @@ export function sortArticlesForReading<T extends ChapterLinked & DatedEntry>(
 ): T[] {
   // 章节匹配键必须与 getArticleChapterSlug 同口径（都走 toTagSlug），
   // 否则后台把章节 slug 写成带空格/大写时，文章会被判成「未知章节」排到末尾。
-  const chapterIndex = new Map(chapters.map((chapter, index) => [toTagSlug(chapter.slug), index]));
+  // 重复 slug 保留首次出现：Map 后写覆盖会让后一项的顺序索引顶掉前一项。
+  const chapterIndex = new Map<string, number>();
+  chapters.forEach((chapter, index) => {
+    const slug = toTagSlug(chapter.slug);
+    if (!chapterIndex.has(slug)) chapterIndex.set(slug, index);
+  });
   const fallback = chapters.length;
 
   return [...entries].sort((left, right) => {
@@ -289,7 +294,18 @@ export function buildArticleSections<T extends ChapterLinked & DatedEntry>(
     else bySlug.set(slug, [entry]);
   }
 
-  const sections = chapters
+  // 章节清单由后台维护，重复 slug（同名或大小写/全半角差异）时只保留首次出现的一项：
+  // 否则同一篇文章会落进两个 section，系列里出现两次，翻页会指向自己。
+  // 与 groupBySlug 的去重口径一致（都保留首次写法）。
+  const seenChapters = new Set<string>();
+  const uniqueChapters = chapters.filter((chapter) => {
+    const slug = toTagSlug(chapter.slug);
+    if (seenChapters.has(slug)) return false;
+    seenChapters.add(slug);
+    return true;
+  });
+
+  const sections = uniqueChapters
     .filter((chapter) => bySlug.has(toTagSlug(chapter.slug)))
     .map((chapter) => {
       const slug = toTagSlug(chapter.slug);
@@ -297,7 +313,7 @@ export function buildArticleSections<T extends ChapterLinked & DatedEntry>(
         key: slug,
         title: chapter.title,
         ...(chapter.description ? { description: chapter.description } : {}),
-        articles: sortArticlesForReading(bySlug.get(slug)!, chapters),
+        articles: sortArticlesForReading(bySlug.get(slug)!, uniqueChapters),
       };
     });
 
@@ -305,7 +321,7 @@ export function buildArticleSections<T extends ChapterLinked & DatedEntry>(
     sections.push({
       key: 'uncategorized',
       title: uncategorizedTitle,
-      articles: sortArticlesForReading(unknown, chapters),
+      articles: sortArticlesForReading(unknown, uniqueChapters),
     });
   }
 

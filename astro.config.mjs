@@ -10,6 +10,9 @@ import { defineConfig } from 'astro/config';
  *
  * 这里直接读 Markdown frontmatter 而不是用 getCollection：
  * 配置文件在内容集合初始化之前加载，astro:content 虚拟模块此时不可用。
+ *
+ * 键带目录前缀（articles/xxx、projects/xxx）：文章与项目可能同名，
+ * 只用文件名当键会让后写入的条目覆盖先写入的，sitemap 的 lastmod 指向别的内容。
  */
 function loadContentDates() {
   // 注意：这是 .mjs，不支持 TS 语法（泛型、类型标注都会解析失败）
@@ -36,11 +39,18 @@ function loadContentDates() {
       const published = readDate('publishedAt');
       const updated = readDate('updatedAt');
       const latest = updated && published && updated > published ? updated : (updated ?? published);
-      if (latest) dates.set(slug, latest);
+      if (latest) dates.set(`${dir}/${slug}`, latest);
     }
   }
 
   return dates;
+}
+
+// 内容文件在构建期不会变，缓存一次即可（serialize 会对每个页面调用一次）
+let contentDatesCache = null;
+function contentDates() {
+  if (!contentDatesCache) contentDatesCache = loadContentDates();
+  return contentDatesCache;
 }
 
 export default defineConfig({
@@ -76,12 +86,17 @@ export default defineConfig({
       },
       serialize: (item) => {
         const { pathname } = new URL(item.url);
-        const slug = pathname.replace(/^\/articles\//, '').replace(/^\/projects\//, '')
-          .replace(/\/$/, '');
-        const isContent = pathname.startsWith('/articles/') || pathname.startsWith('/projects/');
-        if (!isContent) return item;
+        const isArticle = pathname.startsWith('/articles/');
+        const isProject = pathname.startsWith('/projects/');
+        if (!isArticle && !isProject) return item;
+        // 列表页与分类页没有 frontmatter，不该参与内容日期匹配：
+        // /projects/categories/xxx/ 的路径以 /projects/ 开头，但不是一条项目。
+        const slug = pathname.replace(/^\/(articles|projects)\//, '').replace(/\/$/, '');
+        if (!slug || slug.startsWith('categories/')) return item;
 
-        const lastmod = loadContentDates().get(slug);
+        // 缓存只读一次：serialize 对每个页面调用一次，
+        // 每次重读全部内容文件会让 sitemap 生成的耗时随条目数平方级增长。
+        const lastmod = contentDates().get(`${isArticle ? 'articles' : 'projects'}/${slug}`);
         return lastmod ? { ...item, lastmod } : item;
       },
     }),

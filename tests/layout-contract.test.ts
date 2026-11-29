@@ -151,6 +151,18 @@ describe('后台到前端的数据契约', () => {
     expect(guard).toContain('projectUsageCache = null;');
   });
 
+  it('章节短名重复时后台当场拦下，构建期也有兜底', () => {
+    const admin = read('src/pages/admin/index.astro');
+    // 后台保存钩子：章节清单短名重复会让文章落进两个章节、系列翻页指向自己
+    expect(admin).toContain("import { getChapterSlugErrorMessage } from '../../lib/article-chapter-guard'");
+    expect(admin).toContain('function guardChapterSlugs');
+    expect(admin).toContain("cms.registerEventListener({ name: 'preSave', handler: guardChapterSlugs })");
+    // 构建期兜底：即使绕过后台，重复短名也只保留首次出现的一项
+    const content = read('src/lib/content.ts');
+    expect(content).toContain('const uniqueChapters = chapters.filter');
+    expect(content).toContain('if (seenChapters.has(slug)) return false;');
+  });
+
   it('后台可改但条件不满足就不显示的字段，都有明确提示', () => {
     // 这些字段填了才渲染对应区块；不提示的话编辑者改完文案却看不到任何变化
     const config = parseYaml(read('public/admin/config.yml')) as {
@@ -588,6 +600,19 @@ describe('light monochrome layout', () => {
     // 离线壳逐项写入：单个非关键资源失败不能让整个壳（含 /404.html）一起丢失
     expect(sw).not.toContain('cache.addAll(SHELL)');
     expect(sw).toContain('Promise.allSettled(SHELL.map');
+  });
+
+  it('keys sitemap lastmod by content directory so same-named entries do not collide', () => {
+    const config = read('astro.config.mjs');
+
+    // 键必须带目录前缀：文章与项目可能同名，只用文件名会让后写入的覆盖先写入的
+    expect(config).toContain('dates.set(`${dir}/${slug}`, latest)');
+    expect(config).toContain("contentDates().get(`${isArticle ? 'articles' : 'projects'}/${slug}`)");
+    // 内容文件构建期不变，缓存一次即可：serialize 会对每个页面调用一次
+    expect(config).toContain('function contentDates()');
+    expect(config).toContain('contentDatesCache = loadContentDates()');
+    // 列表页与分类页没有 frontmatter，不参与内容日期匹配
+    expect(config).toContain("if (!slug || slug.startsWith('categories/')) return item;");
   });
 
   it('omits canonical on noindex pages instead of pointing it at a 404 URL', () => {
