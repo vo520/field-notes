@@ -1297,6 +1297,18 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
+  it('keeps focus inside dialogs that have too few controls to trap it', () => {
+    const shortcuts = read('src/components/KeyboardShortcuts.astro');
+
+    // 帮助面板内只有一个可聚焦元素（关闭按钮）：
+    // 原生 dialog 的焦点循环在这种情况下会把焦点放到 body，键盘用户直接丢失位置。
+    expect(shortcuts).toContain("dialog.querySelector<HTMLElement>('[data-shortcuts-close]')?.focus({ preventScroll: true })");
+    // 用 focusout 同步拦截：focusin 是异步的，焦点已落到 body 才补救，中间那帧用户看到的就是焦点丢失
+    expect(shortcuts).toContain("dialog.addEventListener('focusout', onFocusOut)");
+    expect(shortcuts).toContain("dialog.removeEventListener('focusout', onFocusOut)");
+    expect(shortcuts).not.toContain('onFocusIn');
+  });
+
   it('keeps meta descriptions within the length search results can show', () => {
     const layout = read('src/layouts/BaseLayout.astro');
 

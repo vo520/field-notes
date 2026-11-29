@@ -69,6 +69,21 @@ const copy = siteConfig.ui.shortcuts;
         ? active
         : document.querySelector<HTMLElement>('[data-shortcuts-open]');
       dialog.showModal();
+      // 面板内只有一个可聚焦元素（关闭按钮）：
+      // 原生 dialog 的焦点循环在这种情况下会把焦点放到 body，键盘用户直接丢失位置。
+      // 打开时把焦点放到关闭按钮上，Tab 逃出时再拉回来。
+      dialog.querySelector<HTMLElement>('[data-shortcuts-close]')?.focus({ preventScroll: true });
+    };
+    // 焦点逃出面板时拉回：dialog 内只有一个按钮，浏览器默认循环会落到 body。
+    // 用 focusout 同步拦截：focusin 是异步的，焦点已经落到 body 才补救，
+    // 中间那一帧键盘用户看到的就是「焦点丢了」。
+    const onFocusOut = (event: FocusEvent) => {
+      if (!dialog.open) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && dialog.contains(next)) return;
+      const close = dialog.querySelector<HTMLElement>('[data-shortcuts-close]');
+      // relatedTarget 为 null 表示焦点移出了文档，Tab 循环时会触发
+      if (close) close.focus({ preventScroll: true });
     };
     const onClose = () => dialog.close();
     const onDialogClick = (event: MouseEvent) => { if (event.target === dialog) dialog.close(); };
@@ -135,12 +150,14 @@ const copy = siteConfig.ui.shortcuts;
       const trigger = lastTrigger;
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     });
+    dialog.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeydown);
 
     return () => {
       openButton?.removeEventListener('click', openHelp);
       closeButton?.removeEventListener('click', onClose);
       dialog.removeEventListener('click', onDialogClick);
+      dialog.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKeydown);
     };
   });
