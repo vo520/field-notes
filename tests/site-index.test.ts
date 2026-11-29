@@ -101,6 +101,25 @@ describe('site index loader', () => {
     await expect(loadSiteIndex()).resolves.toBeNull();
   });
 
+  it('discards a structurally invalid session cache instead of returning it', async () => {
+    // 旧版本遗留或手工写入的缓存可能带着错误的 data 结构；
+    // 网络响应有 isSiteIndex 校验，缓存路径必须同样校验，否则调用方 .map() 会抛错。
+    store.set('site-index-cache', JSON.stringify({
+      data: { unexpected: true },
+      at: Date.now(),
+    }));
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => sampleIndex,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { loadSiteIndex } = await loadIndexer();
+    await expect(loadSiteIndex()).resolves.toEqual(sampleIndex);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(store.get('site-index-cache') ?? '{}').data).toEqual(sampleIndex);
+  });
+
   it('rejects a malformed payload without caching it', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

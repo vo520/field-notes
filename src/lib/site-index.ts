@@ -31,8 +31,13 @@ const readCache = (): SiteIndex | null => {
   try {
     const raw = sessionStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { data?: SiteIndex; at?: number };
-    if (!parsed.data || typeof parsed.at !== 'number') return null;
+    const parsed = JSON.parse(raw) as { data?: unknown; at?: number };
+    // 缓存与网络响应必须用同一套结构校验：旧版本遗留或被手工写坏的缓存
+    // 若直接返回，调用方按照 SiteIndex 解构 .pages/.randomTargets 会抛错。
+    if (!isSiteIndex(parsed.data) || typeof parsed.at !== 'number') {
+      sessionStorage.removeItem(CACHE_KEY);
+      return null;
+    }
     if (Date.now() - parsed.at > CACHE_TTL) {
       sessionStorage.removeItem(CACHE_KEY);
       return null;
