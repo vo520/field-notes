@@ -1286,6 +1286,18 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
+  it('keeps meta descriptions within the length search results can show', () => {
+    const layout = read('src/layouts/BaseLayout.astro');
+
+    // meta description 只用于搜索结果摘要，超过 ~200 字符会被截断；
+    // 正文展示的完整描述不受影响。
+    expect(layout).toContain('const META_DESCRIPTION_MAX = 200;');
+    expect(layout).toContain('const metaDescription =');
+    expect(layout).toContain('<meta name="description" content={metaDescription} />');
+    expect(layout).toContain('<meta property="og:description" content={metaDescription} />');
+    expect(layout).toContain('<meta name="twitter:description" content={metaDescription} />');
+  });
+
   it('keeps an article outline reachable on narrow screens', () => {
     const layout = read('src/layouts/ArticleLayout.astro');
     const toc = read('src/components/TableOfContents.astro');
