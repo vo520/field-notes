@@ -1363,6 +1363,17 @@ describe('light monochrome layout', () => {
     expect(bookmarks).toContain('event.key !== BOOKMARK_KEY');
   });
 
+  it('restores focus after bookmark list re-render (cross-tab and self-delete)', () => {
+    const bookmarks = read('src/pages/bookmarks.astro');
+    // replaceChildren 会销毁当前聚焦的移除按钮；跨标签 storage 同步时若不在渲染前记下它，
+    // 焦点会掉回 body，键盘用户丢失位置。
+    expect(bookmarks).toMatch(/const active = document\.activeElement;[\s\S]{0,160}?focusedHref/);
+    // 渲染后：该按钮仍存在（别的卡片被删）就还原到原位；自己被删了则交给下一张卡片或空态
+    expect(bookmarks).toMatch(/find\(\(button\) => button\.dataset\.bookmarkRemove === focusedHref\)/);
+    expect(bookmarks).toContain("grid.querySelector<HTMLAnchorElement>('.card-link')");
+    expect(bookmarks).toContain('empty?.focus({ preventScroll: true })');
+  });
+
   it('keeps dangerous protocols and untrusted markup out of the DOM', () => {
     const prose = read('src/components/ProseEnhancements.astro');
     const search = read('src/components/SearchPanel.astro');

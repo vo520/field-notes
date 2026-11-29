@@ -49,6 +49,13 @@ const copy = siteConfig.bookmarks;
     };
 
     const render = () => {
+      // replaceChildren 会销毁所有卡片按钮。跨标签同步时用户可能正聚焦某个「移除」按钮：
+      // 先记下它的 href，渲染后若该卡片仍在就还原焦点；若正是它被删掉，则交给下一张卡片或空态。
+      // 点击自己删除的路径同样走这里，无需在 click 回调里再做一次焦点接管。
+      const active = document.activeElement;
+      const focusedHref = active instanceof HTMLElement
+        ? active.dataset.bookmarkRemove ?? null
+        : null;
       const list = readBookmarks();
       grid.replaceChildren();
       // 空态按「实际渲染出的卡片数」判定：非法条目被跳过后若一张都不剩，也要显示空态
@@ -101,13 +108,21 @@ const copy = siteConfig.bookmarks;
             type: '',
           });
           announceRemoval();
+          // 焦点接管统一交给 render：被删的卡片不再有对应按钮，会自动落到下一张卡片或空态
           render();
-          // 被删掉的按钮随重渲染销毁，焦点会掉回 body；交给下一张卡片或空态，键盘用户不迷路
-          const nextFocus = grid.querySelector<HTMLAnchorElement>('.card-link');
-          if (nextFocus) nextFocus.focus();
-          else empty?.focus();
         });
       });
+
+      if (focusedHref) {
+        const restored = [...grid.querySelectorAll<HTMLButtonElement>('[data-bookmark-remove]')]
+          .find((button) => button.dataset.bookmarkRemove === focusedHref);
+        if (restored) restored.focus({ preventScroll: true });
+        else {
+          const next = grid.querySelector<HTMLAnchorElement>('.card-link');
+          if (next) next.focus({ preventScroll: true });
+          else empty?.focus({ preventScroll: true });
+        }
+      }
     };
 
     // 只响应收藏键的跨标签变化：任何其它存储事件（主题/阅读位置等）都不该触发重渲染，
