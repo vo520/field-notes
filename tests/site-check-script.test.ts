@@ -42,4 +42,20 @@ describe('线上巡检脚本', () => {
     expect(script).toContain('data-cms-branch');
     expect(script).toContain('sveltia-cms');
   });
+
+  it('目标地址非法时给出明确错误，而不是 URL 解析异常', () => {
+    const script = read('scripts/check-site.mjs');
+    // SITE_URL 为空串时 base 会变成空，所有 URL 拼成 /xxx，fetch 抛 "Failed to parse URL"
+    // 这种堆栈对使用者毫无指向性，必须在入口就校验并说明。
+    expect(script).toMatch(/SITE_URL/);
+    expect(script).toMatch(/new URL\(base\)|URL\(base\)/);
+    expect(script).toMatch(/必须是|无效|不合法/);
+  });
+
+  it('HTTPS 跳转检查只在 https 目标下进行', () => {
+    const script = read('scripts/check-site.mjs');
+    // base 不是 https 时（如本地 http 调试），replace(/^https:/,'http:') 得到的就是 base 本身，
+    // 会把本地调试站点误判成「未跳转 HTTPS」。
+    expect(script).toMatch(/base\.startsWith\('https:\/\/'\)/);
+  });
 });

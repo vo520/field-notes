@@ -2,11 +2,25 @@
 // 线上巡检：按 sitemap 抓取所有页面，检查状态码与关键结构。
 // 不启动浏览器，纯 HTTP 请求。
 
-const base = (process.env.SITE_URL ?? 'https://blog.ytn520.top').replace(/\/$/, '');
+const rawBase = (process.env.SITE_URL ?? 'https://blog.ytn520.top').trim();
+const base = rawBase.replace(/\/$/, '');
 const MAX_PAGES = Number(process.env.SITE_CHECK_MAX_PAGES ?? 260);
 const CONCURRENCY = Number(process.env.SITE_CHECK_CONCURRENCY ?? 4);
 const REQUEST_TIMEOUT_MS = Number(process.env.SITE_CHECK_TIMEOUT_MS ?? 15_000);
 const failures = [];
+
+// SITE_URL 为空串或漏了协议时，base 会是空串或裸域名，拼出来的 URL 无法解析，
+// fetch 抛出的 "Failed to parse URL" 对使用者毫无指向性。这里提前拦下来并说清楚。
+if (!base) {
+  console.error('SITE_URL 不能为空：请设置要巡检的站点地址，如 SITE_URL=https://blog.ytn520.top');
+  process.exit(2);
+}
+try {
+  new URL(base);
+} catch {
+  console.error(`SITE_URL 不合法：「${rawBase}」不是有效地址，请包含协议，如 https://blog.ytn520.top`);
+  process.exit(2);
+}
 
 async function fetchText(url) {
   const response = await fetch(url, {
@@ -156,6 +170,10 @@ async function checkRobots() {
  * 这项检查的价值在于：开关被关掉或被改动时能立刻发现，而不是等到浏览器报「不安全」。
  */
 async function checkHttpsRedirect() {
+  // 只有 https 目标才有「HTTP 应该跳 HTTPS」这回事：
+  // 本地 http 调试站点被判定成未跳转是误报。
+  if (!base.startsWith('https://')) return;
+
   const httpUrl = base.replace(/^https:/, 'http:');
   let response;
   try {
