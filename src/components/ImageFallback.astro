@@ -44,6 +44,10 @@
 
       const alt = image.getAttribute('alt')?.trim() ?? '';
       if (!alt) {
+        // 也要记账：灯箱 <img> 初始 alt 为空，隐藏后换到有效图靠 load → restore 还原。
+        // 不记 state 的话 restore 直接 return，display:none 永不撤销，图库一直空白。
+        // holder 用 null：restore 里的可选链会跳过删除。
+        failed.set(image, { src, holder: null, display: image.style.display });
         image.style.display = 'none';
         return;
       }

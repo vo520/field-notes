@@ -72,6 +72,9 @@ describe('后台到前端的数据契约', () => {
 
     // 空 src 不算加载失败：灯箱容器里的 <img> 初始就是空的
     expect(fallback).toContain("if (!image.getAttribute('src')) return;");
+    // 无 alt 的装饰图隐藏时也要记账：灯箱 <img> 初始 alt 为空，换图写入新 src 后
+    // 由 load 触发 restore；若不记录 state，display:none 永不还原，灯箱一直空白。
+    expect(fallback).toMatch(/if \(!alt\) \{[\s\S]{0,220}?failed\.set\(image, \{ src, holder: null/);
 
     // 运行时改 src 的图不再触发 MutationObserver：error/load 走捕获阶段兜住
     expect(fallback).toContain("window.addEventListener('error', onError, true)");
