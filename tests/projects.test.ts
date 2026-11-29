@@ -337,6 +337,20 @@ describe('project publishing rules', () => {
       ]);
     });
 
+    it('counts a tech once per project even when it repeats with different spacing', () => {
+      // 同一项目里 'Vue 3' 与 'Vue  3'（双空格）归一后都是 vue-3：
+      // 筛选条若计成 2 个，与技术栈图谱页的按项目去重口径就对不上了
+      const stats = getProjectTechStats([
+        { data: { tech: ['Vue 3', 'Vue  3', 'FastAPI'] } },
+        { data: { tech: ['Vue 3'] } },
+      ]);
+
+      expect(stats).toEqual([
+        { slug: 'vue-3', label: 'Vue 3', count: 2 },
+        { slug: 'fastapi', label: 'FastAPI', count: 1 },
+      ]);
+    });
+
     it('keeps all three status buckets even when a status has no project', () => {
       expect(getProjectStatusStats([
         { data: { status: 'active' } },

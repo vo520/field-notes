@@ -14,6 +14,17 @@ const { intro, facts, highlights, stackGroups, statLabels, workHistory, educatio
 const publishedProjects = (await getCollection('projects')).filter((entry) => isPublishedProject(entry, import.meta.env.PROD));
 const projectBySlug = new Map(publishedProjects.map((entry) => [entry.id, entry]));
 
+// 项目改名（slug 变了）后，resume.json 里指向它的条目会匹配不上而整条消失。
+// 不让构建失败，但必须给出可定位的告警，否则简历里少一段经历却毫无提示。
+const allProjectIds = new Set(
+  (await getCollection('projects')).map((entry) => entry.id),
+);
+for (const { slug } of resume.projectExperiences) {
+  if (!allProjectIds.has(slug)) {
+    console.warn(`[resume] 项目经历 "${slug}" 在项目库里不存在（可能已改名或删除），该条经历不会显示`);
+  }
+}
+
 const experience = resume.projectExperiences.flatMap(({ slug, contribution }) => {
   const project = projectBySlug.get(slug);
   if (!project) return [];

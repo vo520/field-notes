@@ -159,8 +159,12 @@ describe('后台到前端的数据契约', () => {
     expect(admin).toContain("cms.registerEventListener({ name: 'preSave', handler: guardChapterSlugs })");
     // 构建期兜底：即使绕过后台，重复短名也只保留首次出现的一项
     const content = read('src/lib/content.ts');
-    expect(content).toContain('const uniqueChapters = chapters.filter');
-    expect(content).toContain('if (seenChapters.has(slug)) return false;');
+    expect(content).toContain('export function dedupeChaptersBySlug');
+    expect(content).toContain('const uniqueChapters = dedupeChaptersBySlug(chapters);');
+    expect(content).toContain('if (seen.has(slug)) return false;');
+    // 文章列表页的路径卡片与筛选按钮复用同一份去重结果，口径一致
+    const articlesPage = read('src/pages/articles/index.astro');
+    expect(articlesPage).toContain('dedupeChaptersBySlug(copy.chapters)');
   });
 
   it('后台可改但条件不满足就不显示的字段，都有明确提示', () => {

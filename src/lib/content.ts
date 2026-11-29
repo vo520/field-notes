@@ -269,6 +269,23 @@ export function sortArticlesForReading<T extends ChapterLinked & DatedEntry>(
   });
 }
 
+/**
+ * 章节清单按归一化短名去重，保留首次出现的写法。
+ *
+ * 章节清单由后台维护（CMS 的 list widget 只约束字符形态，不保证唯一）。
+ * 重复短名会让同一篇文章落进两个章节、路径卡片渲染两张、锚点重复。
+ * 与 groupBySlug 的去重口径一致（都保留首次写法）。
+ */
+export function dedupeChaptersBySlug(chapters: readonly ArticleChapter[]): ArticleChapter[] {
+  const seen = new Set<string>();
+  return chapters.filter((chapter) => {
+    const slug = toTagSlug(chapter.slug);
+    if (seen.has(slug)) return false;
+    seen.add(slug);
+    return true;
+  });
+}
+
 export function buildArticleSections<T extends ChapterLinked & DatedEntry>(
   entries: readonly T[],
   chapters: readonly ArticleChapter[],
@@ -296,14 +313,7 @@ export function buildArticleSections<T extends ChapterLinked & DatedEntry>(
 
   // 章节清单由后台维护，重复 slug（同名或大小写/全半角差异）时只保留首次出现的一项：
   // 否则同一篇文章会落进两个 section，系列里出现两次，翻页会指向自己。
-  // 与 groupBySlug 的去重口径一致（都保留首次写法）。
-  const seenChapters = new Set<string>();
-  const uniqueChapters = chapters.filter((chapter) => {
-    const slug = toTagSlug(chapter.slug);
-    if (seenChapters.has(slug)) return false;
-    seenChapters.add(slug);
-    return true;
-  });
+  const uniqueChapters = dedupeChaptersBySlug(chapters);
 
   const sections = uniqueChapters
     .filter((chapter) => bySlug.has(toTagSlug(chapter.slug)))

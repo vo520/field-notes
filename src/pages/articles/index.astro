@@ -10,6 +10,7 @@ import {
   groupArticlesIntoSeries,
   groupBySlug,
   getArticleChapterIssue,
+  dedupeChaptersBySlug,
   isPublishedProject,
   isVisibleEntry,
   sortByPublishedAt,
@@ -44,8 +45,9 @@ for (const article of articles) {
 
 const readingMinutes = (article: (typeof articles)[number]) => estimateReadingTime(article.body ?? '');
 
-// 阅读路径只展示有文章的章节；篇数与总时长都从同一份文章池计算，避免和下方列表对不上
-const pathCards = copy.chapters
+// 阅读路径只展示有文章的章节；篇数与总时长都从同一份文章池计算，避免和下方列表对不上。
+// 章节清单先去重：重复短名会渲染两张一样的路径卡片，锚点也只对第一个生效。
+const pathCards = dedupeChaptersBySlug(copy.chapters)
   .map((chapter) => {
     const slug = toTagSlug(chapter.slug);
     const items = articles.filter((article) => getArticleChapterSlug(article) === slug);
@@ -103,13 +105,12 @@ const tagOptions = groupBySlug(articles, (article) => article.data.tags)
         <span class="filter-row__label" id="filter-chapter-label">{copy.filterChapterLabel}</span>
         <div class="filter-options" role="group" aria-labelledby="filter-chapter-label">
           <button type="button" data-filter-kind="chapter" data-filter-value="all" aria-pressed="true">{copy.filterAll}</button>
-          {copy.chapters
-            .filter((chapter) => pathCards.some((card) => card.slug === toTagSlug(chapter.slug)))
-            .map((chapter) => (
-              <button type="button" data-filter-kind="chapter" data-filter-value={toTagSlug(chapter.slug)} aria-pressed="false">
-                {chapter.title}
-              </button>
-            ))}
+          {/* 直接复用 pathCards：它已按短名去重且只含有文章的章节，避免重复的筛选按钮 */}
+          {pathCards.map((chapter) => (
+            <button type="button" data-filter-kind="chapter" data-filter-value={chapter.slug} aria-pressed="false">
+              {chapter.title}
+            </button>
+          ))}
         </div>
       </div>
       <div class="filter-row">

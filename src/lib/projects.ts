@@ -75,9 +75,13 @@ export function getProjectTechStats<T extends TechCountProject>(
 ): Array<{ slug: string; label: string; count: number }> {
   const grouped = new Map<string, { label: string; count: number }>();
   for (const project of projects) {
+    // 同一项目里写了 Vue 3 与 vue3 时只计一次：与 collectStacks 的去重口径一致，
+    // 否则筛选条显示 2 个 Vue、技术栈图谱却显示 1 个，两处数字对不上。
+    const seen = new Set<string>();
     for (const tech of project.data.tech ?? []) {
       const slug = toTagSlug(tech);
-      if (!slug) continue;
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
       const entry = grouped.get(slug);
       if (entry) entry.count += 1;
       else grouped.set(slug, { label: tech, count: 1 });

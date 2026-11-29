@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildArticleSections, groupArticlesIntoSeries, getSeriesNeighbors } from '../src/lib/content';
+import {
+  buildArticleSections,
+  dedupeChaptersBySlug,
+  groupArticlesIntoSeries,
+  getSeriesNeighbors,
+} from '../src/lib/content';
 
 /**
  * 章节清单是后台可编辑的列表（public/admin/config.yml 的 chapters 用 list widget，
@@ -56,5 +61,17 @@ describe('章节聚合', () => {
 
     expect(sections.map((section) => section.key)).toEqual(['intro']);
     expect(sections[0]?.articles.map((entry) => entry.id)).toEqual(['x']);
+  });
+
+  it('去重后保留首次出现的写法', () => {
+    const chapters = [
+      { slug: 'intro', title: 'A', description: 'd' },
+      { slug: 'Intro', title: 'B', description: 'd' },
+      { slug: 'deep', title: 'C', description: 'd' },
+    ];
+    const deduped = dedupeChaptersBySlug(chapters);
+
+    expect(deduped.map((chapter) => chapter.slug)).toEqual(['intro', 'deep']);
+    expect(deduped[0]?.title).toBe('A');
   });
 });
