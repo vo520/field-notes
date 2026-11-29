@@ -1,6 +1,6 @@
 import { z } from 'astro/zod';
 
-import { sitePath } from './site-path';
+import { sitePath } from './site-path.ts';
 
 /** 后台清空可选链接时会写成空字符串，这里统一按「未填」处理 */
 const optionalUrl = z.preprocess(

@@ -756,7 +756,7 @@ describe('light monochrome layout', () => {
     // 收藏页空态按实际渲染数判定
     expect(bookmarks).toContain('empty.hidden = rendered > 0');
     // 收藏页只响应收藏键的跨标签变化，其它存储事件不重渲染（避免销毁焦点）
-    expect(bookmarks).toContain("event.key !== KEY && event.key !== null");
+    expect(bookmarks).toContain("event.key !== BOOKMARK_KEY && event.key !== null");
     // 搜索单条结果损坏不拖垮整次搜索
     expect(searchPanel).toContain('Promise.allSettled');
 
@@ -1334,18 +1334,28 @@ describe('light monochrome layout', () => {
   it('keeps bookmark state consistent across tabs and concurrent writes', () => {
     const card = read('src/components/ContentCard.astro');
     const bookmarks = read('src/pages/bookmarks.astro');
+    const store = read('src/lib/bookmarks.ts');
 
-    // 写入前必须重读最新值：localStorage 没有原子性，
-    // 用页面初始化时的旧快照会覆盖掉其它标签页刚写入的条目。
-    expect(card).toMatch(/const onClick = \(\) => \{[\s\S]{0,200}?const list = readBookmarks\(\);/);
+    // 两条写入路径都走共享模块，不在组件里各自 read-modify-write
+    expect(card).toContain("import { BOOKMARK_KEY, readBookmarks, toggleBookmark } from '../lib/bookmarks';");
+    expect(bookmarks).toContain("import { BOOKMARK_KEY, readBookmarks, toggleBookmark } from '../lib/bookmarks';");
+    expect(card).toMatch(/const onClick = async \(\) => \{[\s\S]{0,200}?await toggleBookmark\(/);
+    expect(bookmarks).toMatch(/addEventListener\('click', async \(\) => \{[\s\S]{0,200}?await toggleBookmark\(/);
+
+    // 每条收藏独立 key：从根上消除并发覆写；聚合视图变更后重建
+    expect(store).toContain("const ENTRY_PREFIX = 'site-bookmark:'");
+    expect(store).toContain('localStorage.setItem(entryKey(entry.href)');
+    expect(store).toContain('localStorage.removeItem(entryKey(entry.href))');
+    expect(store).toContain('if (localStorage.getItem(BOOKMARK_KEY) === next) return;');
+    // 跨标签页收到独立键变化后重建聚合，避免两个标签页各自扫描的快照互相覆盖
+    expect(store).toContain("event.key?.startsWith(ENTRY_PREFIX)");
+
     // 其它标签页收藏后同步按钮状态，否则用户看到的是过期收藏态
     expect(card).toContain("window.addEventListener('storage', onStorage)");
     expect(card).toContain("window.removeEventListener('storage', onStorage)");
     expect(card).toContain("if (event.key !== BOOKMARK_KEY) return;");
-
-    // 稍后读页面的移除同样要重读，且只响应收藏键的变化
     expect(bookmarks).toContain("window.addEventListener('storage', onStorage)");
-    expect(bookmarks).toContain('if (event.key !== KEY && event.key !== null) return;');
+    expect(bookmarks).toContain('event.key !== BOOKMARK_KEY');
   });
 
   it('keeps dangerous protocols and untrusted markup out of the DOM', () => {

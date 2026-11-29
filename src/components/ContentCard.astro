@@ -79,17 +79,7 @@ const copy = siteConfig.ui.contentCard;
 <script>
   import { registerPageInit } from '../lib/page-lifecycle';
   import { siteConfig } from '../config/site';
-
-  const BOOKMARK_KEY = 'site-bookmarks';
-  const readBookmarks = () => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(BOOKMARK_KEY) ?? '[]');
-      return Array.isArray(raw) ? raw : [];
-    } catch { return []; }
-  };
-  const writeBookmarks = (list: unknown[]) => {
-    try { localStorage.setItem(BOOKMARK_KEY, JSON.stringify(list)); } catch { /* ignore */ }
-  };
+  import { BOOKMARK_KEY, readBookmarks, toggleBookmark } from '../lib/bookmarks';
   registerPageInit(() => {
     const cleanups: Array<() => void> = [];
 
@@ -127,23 +117,18 @@ const copy = siteConfig.ui.contentCard;
         button.setAttribute('aria-label', saved ? button.dataset.labelAdded ?? '' : button.dataset.labelAdd ?? '');
       };
       update();
-      const onClick = () => {
-        // 写入前必须重读最新值：localStorage 没有原子性，
-        // 用页面初始化时的旧快照会覆盖掉其它标签页刚写入的条目。
-        const list = readBookmarks();
-        const index = list.findIndex((item) => item.href === href);
-        if (index >= 0) {
-          list.splice(index, 1);
-          if (announce) announce.textContent = button.dataset.announceRemove ?? '';
-        } else {
-          list.push({
-            href,
-            title: button.dataset.bookmarkTitle ?? '',
-            type: button.dataset.bookmarkType ?? 'article',
-          });
-          if (announce) announce.textContent = button.dataset.announceAdd ?? '';
+      const onClick = async () => {
+        // 写操作走共享模块：Web Locks 跨标签页串行化，避免并发时丢失条目
+        const removed = await toggleBookmark({
+          href,
+          title: button.dataset.bookmarkTitle ?? '',
+          type: button.dataset.bookmarkType ?? 'article',
+        });
+        if (announce) {
+          announce.textContent = removed
+            ? button.dataset.announceRemove ?? ''
+            : button.dataset.announceAdd ?? '';
         }
-        writeBookmarks(list);
         update();
       };
       button.addEventListener('click', onClick);

@@ -29,6 +29,7 @@ const copy = siteConfig.bookmarks;
 <script>
   import { registerPageInit } from '../lib/page-lifecycle';
   import { siteConfig } from '../config/site';
+  import { BOOKMARK_KEY, readBookmarks, toggleBookmark } from '../lib/bookmarks';
 
   registerPageInit(() => {
     const grid = document.querySelector<HTMLElement>('[data-bookmarks-grid]');
@@ -36,7 +37,6 @@ const copy = siteConfig.bookmarks;
     // 页面里已经放好了播报节点，删除收藏后及时告知读屏用户结果
     const announcerNode = document.querySelector<HTMLElement>('[data-copy-announcer]');
     if (!grid) return;
-    const KEY = 'site-bookmarks';
     let announceTimer = 0;
     // 连续移除两张卡片时文案相同，先清空再写才会重新播报
     const announceRemoval = () => {
@@ -49,11 +49,7 @@ const copy = siteConfig.bookmarks;
     };
 
     const render = () => {
-      let list = [];
-      try {
-        const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-        list = Array.isArray(raw) ? raw : [];
-      } catch { /* ignore */ }
+      const list = readBookmarks();
       grid.replaceChildren();
       // 空态按「实际渲染出的卡片数」判定：非法条目被跳过后若一张都不剩，也要显示空态
       let rendered = 0;
@@ -97,13 +93,13 @@ const copy = siteConfig.bookmarks;
       if (empty) empty.hidden = rendered > 0;
 
       grid.querySelectorAll<HTMLButtonElement>('[data-bookmark-remove]').forEach((button) => {
-        button.addEventListener('click', () => {
-          let next = [];
-          try {
-            const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-            next = Array.isArray(raw) ? raw.filter((entry) => entry.href !== button.dataset.bookmarkRemove) : [];
-          } catch { /* ignore */ }
-          try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+        button.addEventListener('click', async () => {
+          // 走共享模块：与其它标签页的收藏写入串行化，避免互相覆盖
+          await toggleBookmark({
+            href: button.dataset.bookmarkRemove ?? '',
+            title: '',
+            type: '',
+          });
           announceRemoval();
           render();
           // 被删掉的按钮随重渲染销毁，焦点会掉回 body；交给下一张卡片或空态，键盘用户不迷路
@@ -117,7 +113,7 @@ const copy = siteConfig.bookmarks;
     // 只响应收藏键的跨标签变化：任何其它存储事件（主题/阅读位置等）都不该触发重渲染，
     // 否则 replaceChildren 会销毁正被聚焦的移除按钮，焦点掉回 body
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== KEY && event.key !== null) return;
+      if (event.key !== BOOKMARK_KEY && event.key !== null) return;
       render();
     };
     window.addEventListener('storage', onStorage);

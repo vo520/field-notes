@@ -3,7 +3,7 @@ import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
 import { baseFields, omitEmpty, projectSchema, stringList } from './lib/project-schema';
-import { sitePath } from './lib/site-path';
+import { sitePath } from './lib/site-path.ts';
 
 export const articleSchema = z.object({
   ...baseFields,

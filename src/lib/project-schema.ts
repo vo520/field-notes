@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 
 import { readPublicImageSize } from './image-size';
-import { sitePath } from './site-path';
+import { sitePath } from './site-path.ts';
 
 export const projectRepositoryRoles = ['frontend', 'admin', 'backend', 'content'] as const;
 
