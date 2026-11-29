@@ -136,6 +136,25 @@ describe('图片资源', () => {
       }
     });
 
+    it('readImageSize 能解析带单位的 SVG 尺寸声明', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'image-size-svg-'));
+      // SVG 允许 width="100px" 这类带单位的写法；只认纯数字会让尺寸静默解析失败，
+      // 截图宽高回落到后台手填值，构建期不再自动校正。
+      writeFileSync(join(dir, 'px.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="100px" height="50px"></svg>');
+      // 带单位的 width/height 优先于 viewBox（两者同时存在时以显式尺寸为准）
+      writeFileSync(join(dir, 'both.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="100px" height="50px" viewBox="0 0 300 150"></svg>');
+      // 百分比尺寸无法换算成像素，应回落到 viewBox
+      writeFileSync(join(dir, 'percent.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 300 150"></svg>');
+
+      try {
+        expect(readImageSize(join(dir, 'px.svg'))).toEqual({ width: 100, height: 50 });
+        expect(readImageSize(join(dir, 'both.svg'))).toEqual({ width: 100, height: 50 });
+        expect(readImageSize(join(dir, 'percent.svg'))).toEqual({ width: 300, height: 150 });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it('每个引用的图片都存在于 public 下且来自站内 /images 目录', () => {
       const references = collectImageReferences();
       const publishedReferences = references.filter(({ published }) => published);

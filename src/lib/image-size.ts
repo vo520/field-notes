@@ -22,9 +22,18 @@ export function readImageSize(filePath: string): ImageSize | null {
 
   if (extension === '.svg') {
     const source = buffer.toString('utf8');
-    const width = source.match(/\bwidth="(\d+)"/)?.[1];
-    const height = source.match(/\bheight="(\d+)"/)?.[1];
-    if (width && height) return { width: Number(width), height: Number(height) };
+    // SVG 允许 width="100px" 这类带单位写法，只认纯数字会让尺寸静默解析失败，
+    // 截图宽高回落到后台手填值，构建期不再自动校正。
+    // 百分比无法换算成像素，这类值直接跳过、交给 viewBox 兜底。
+    const svgLength = (name: string): number | undefined => {
+      const raw = source.match(new RegExp(`\\b${name}="([\\d.]+)(?:px)?"`))?.[1];
+      if (!raw) return undefined;
+      const value = Number(raw);
+      return Number.isFinite(value) && value > 0 ? value : undefined;
+    };
+    const width = svgLength('width');
+    const height = svgLength('height');
+    if (width && height) return { width: Math.round(width), height: Math.round(height) };
 
     const viewBox = source.match(/\bviewBox="[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)"/);
     if (viewBox) return { width: Math.round(Number(viewBox[1])), height: Math.round(Number(viewBox[2])) };
