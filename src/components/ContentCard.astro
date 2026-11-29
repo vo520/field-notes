@@ -128,6 +128,8 @@ const copy = siteConfig.ui.contentCard;
       };
       update();
       const onClick = () => {
+        // 写入前必须重读最新值：localStorage 没有原子性，
+        // 用页面初始化时的旧快照会覆盖掉其它标签页刚写入的条目。
         const list = readBookmarks();
         const index = list.findIndex((item) => item.href === href);
         if (index >= 0) {
@@ -147,6 +149,21 @@ const copy = siteConfig.ui.contentCard;
       button.addEventListener('click', onClick);
       cleanups.push(() => button.removeEventListener('click', onClick));
     });
+
+    // 其它标签页收藏后同步按钮状态：
+    // storage 事件只在其它标签页触发，不监听的话用户会看到过期的收藏态。
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== BOOKMARK_KEY) return;
+      document.querySelectorAll<HTMLButtonElement>('[data-bookmark]').forEach((button) => {
+        const href = button.dataset.bookmarkHref ?? '';
+        const saved = readBookmarks().some((item) => item.href === href);
+        button.setAttribute('aria-pressed', String(saved));
+        button.textContent = saved ? '★' : '☆';
+        button.setAttribute('aria-label', saved ? button.dataset.labelAdded ?? '' : button.dataset.labelAdd ?? '');
+      });
+    };
+    window.addEventListener('storage', onStorage);
+    cleanups.push(() => window.removeEventListener('storage', onStorage));
 
     return () => cleanups.forEach((cleanup) => cleanup());
   });

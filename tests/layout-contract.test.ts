@@ -1297,6 +1297,23 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
+  it('keeps bookmark state consistent across tabs and concurrent writes', () => {
+    const card = read('src/components/ContentCard.astro');
+    const bookmarks = read('src/pages/bookmarks.astro');
+
+    // 写入前必须重读最新值：localStorage 没有原子性，
+    // 用页面初始化时的旧快照会覆盖掉其它标签页刚写入的条目。
+    expect(card).toMatch(/const onClick = \(\) => \{[\s\S]{0,200}?const list = readBookmarks\(\);/);
+    // 其它标签页收藏后同步按钮状态，否则用户看到的是过期收藏态
+    expect(card).toContain("window.addEventListener('storage', onStorage)");
+    expect(card).toContain("window.removeEventListener('storage', onStorage)");
+    expect(card).toContain("if (event.key !== BOOKMARK_KEY) return;");
+
+    // 稍后读页面的移除同样要重读，且只响应收藏键的变化
+    expect(bookmarks).toContain("window.addEventListener('storage', onStorage)");
+    expect(bookmarks).toContain('if (event.key !== KEY && event.key !== null) return;');
+  });
+
   it('keeps dangerous protocols and untrusted markup out of the DOM', () => {
     const prose = read('src/components/ProseEnhancements.astro');
     const search = read('src/components/SearchPanel.astro');
