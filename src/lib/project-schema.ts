@@ -1,6 +1,7 @@
 import { z } from 'astro/zod';
 
 import { readPublicImageSize } from './image-size';
+import { sitePath } from './site-path';
 
 export const projectRepositoryRoles = ['frontend', 'admin', 'backend', 'content'] as const;
 
@@ -84,7 +85,7 @@ const withActualScreenshotSize = (value: unknown) => {
 };
 
 const projectScreenshotSchema = z.preprocess(withActualScreenshotSize, z.object({
-  src: z.string().startsWith('/'),
+  src: sitePath(),
   alt: z.string().min(1),
   title: z.string().min(1),
   caption: z.string().min(1),
@@ -128,7 +129,7 @@ export const projectSchema = z.object({
     z.string().min(1),
   ),
   tech: omitEmpty(stringList().default([])),
-  cover: omitEmpty(z.string().startsWith('/').optional()),
+  cover: omitEmpty(sitePath().optional()),
   // 只需限制上限：后台可以留空或先传 1–3 张，少于 4 张不该让整站构建失败
   screenshots: omitEmpty(z.array(projectScreenshotSchema).max(6).optional()),
   ...projectCapabilitySchema.shape,

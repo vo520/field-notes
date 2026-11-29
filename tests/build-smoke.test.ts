@@ -818,6 +818,68 @@ describe('static site build', () => {
       }
     });
 
+    it('ships no executable markup or dangerous protocols', () => {
+      // 内容来自可编辑的 Markdown 与后台配置，产物层扫描是最后一道防线：
+      // 一旦有人写入 <script>、onerror= 或 javascript: 链接，CI 必须拦下。
+      const htmlFiles: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) walk(path);
+          else if (entry.name.endsWith('.html')) htmlFiles.push(path);
+        }
+      };
+      walk('dist');
+
+      const dangerous: string[] = [];
+      const protocolRelative: string[] = [];
+      const eventAttrs: string[] = [];
+      for (const file of htmlFiles) {
+        const html = readFileSync(file, 'utf8');
+        for (const match of html.matchAll(/(?:href|src)\s*=\s*["']([^"']*)["']/gi)) {
+          const value = match[1]!.trim();
+          if (/^(javascript|data|vbscript|blob|file):/i.test(value)) {
+            dangerous.push(`${file}: ${value.slice(0, 60)}`);
+          }
+          if (/^\/\//.test(value) || /^\\\\/.test(value)) {
+            protocolRelative.push(`${file}: ${value.slice(0, 60)}`);
+          }
+        }
+        for (const match of html.matchAll(/<[a-zA-Z][^>]*\son[a-z]+\s*=\s*["'][^"']*["'][^>]*>/g)) {
+          eventAttrs.push(`${file}: ${match[0].slice(0, 80)}`);
+        }
+      }
+
+      expect(dangerous, dangerous.slice(0, 3).join('\n')).toEqual([]);
+      expect(protocolRelative, protocolRelative.slice(0, 3).join('\n')).toEqual([]);
+      expect(eventAttrs, eventAttrs.slice(0, 3).join('\n')).toEqual([]);
+    });
+
+    it('keeps JSON-LD parseable and free of literal angle brackets', () => {
+      const htmlFiles: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) walk(path);
+          else if (entry.name.endsWith('.html')) htmlFiles.push(path);
+        }
+      };
+      walk('dist');
+
+      let blocks = 0;
+      for (const file of htmlFiles) {
+        const html = readFileSync(file, 'utf8');
+        for (const match of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+          blocks += 1;
+          const body = match[1]!;
+          // 裸 < 会被解析成标签边界，必须已转义
+          expect(body, `${file} 的 JSON-LD 含裸 <`).not.toContain('<');
+          expect(() => JSON.parse(body), `${file} 的 JSON-LD 无法解析`).not.toThrow();
+        }
+      }
+      expect(blocks).toBeGreaterThan(0);
+    });
+
   });
 
 });

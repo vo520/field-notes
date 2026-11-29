@@ -1297,6 +1297,27 @@ describe('light monochrome layout', () => {
     expect(prose).toContain('parsed.href === window.location.pathname');
   });
 
+  it('keeps dangerous protocols and untrusted markup out of the DOM', () => {
+    const prose = read('src/components/ProseEnhancements.astro');
+    const search = read('src/components/SearchPanel.astro');
+    const sitePath = read('src/lib/site-path.ts');
+
+    // 站内路径约束必须挡住协议相对 URL（//evil.com）与反斜杠写法
+    expect(sitePath).toContain('/^\\/(?![/\\\\])/');
+    expect(read('src/lib/site-schema.ts')).not.toContain("z.string().startsWith('/')");
+    expect(read('src/lib/project-schema.ts')).not.toContain("z.string().startsWith('/')");
+    expect(read('src/content.config.ts')).toContain('cover: omitEmpty(sitePath().optional())');
+
+    // 外链加固不能只处理 http(s)：危险协议必须主动清除
+    expect(prose).toContain('DANGEROUS_PROTOCOL');
+    expect(prose).toMatch(/DANGEROUS_PROTOCOL\.test\(url\.protocol\)[\s\S]*?anchor\.removeAttribute\('href'\)/);
+
+    // Pagefind 摘要不能直接 innerHTML：只放行 <mark>，其余降级为文本
+    expect(search).not.toContain('excerpt.innerHTML = item.excerpt');
+    expect(search).toContain('renderExcerpt(excerpt, item.excerpt)');
+    expect(search).toContain("tag === 'mark'");
+  });
+
   it('keeps focus inside dialogs that have too few controls to trap it', () => {
     const shortcuts = read('src/components/KeyboardShortcuts.astro');
 

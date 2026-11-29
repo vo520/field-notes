@@ -209,6 +209,37 @@ describe('personal brand configuration', () => {
       expect(siteSchema.parse(withHref('/projects/')).ui.commandPalette.pages[0]?.href).toBe('/projects/');
     });
 
+    it('rejects protocol-relative paths that browsers resolve to external sites', () => {
+      const base = readMergedSiteData() as {
+        nav: { href: string; label: string }[];
+        footer: { links: { href: string; label: string }[] };
+        ui: { commandPalette: { pages: { href: string; label: string }[] } };
+      } & Record<string, unknown>;
+
+      // startsWith('/') 会放行 //evil.com 与 /\evil.com，
+      // 浏览器把它们解析成外站（new URL('//evil.com/x', site) === 'https://evil.com/x'），
+      // 于是「站内导航」实际变成任意外部跳转。
+      const withHref = (href: string) => ({
+        ...base,
+        nav: base.nav.map((item, index) => (index === 0 ? { ...item, href } : item)),
+        footer: { ...base.footer, links: base.footer.links.map((item, index) => (index === 0 ? { ...item, href } : item)) },
+        ui: {
+          ...base.ui,
+          commandPalette: {
+            ...base.ui.commandPalette,
+            pages: base.ui.commandPalette.pages.map((item, index) => (index === 0 ? { ...item, href } : item)),
+          },
+        },
+      });
+
+      for (const href of ['//evil.com/x', '/\\evil.com']) {
+        expect(() => siteSchema.parse(withHref(href)), href).toThrow();
+      }
+
+      // 正常站内路径不受影响
+      expect(siteSchema.parse(withHref('/projects/')).nav[0]?.href).toBe('/projects/');
+    });
+
     it('rejects templates with misspelled placeholders', () => {
       const base = readMergedSiteData();
 

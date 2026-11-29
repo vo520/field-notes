@@ -1,5 +1,7 @@
 import { z } from 'astro/zod';
 
+import { sitePath } from './site-path';
+
 /** 后台清空可选链接时会写成空字符串，这里统一按「未填」处理 */
 const optionalUrl = z.preprocess(
   (value) => (value === null || value === undefined ? '' : value),
@@ -127,7 +129,7 @@ export const siteSchema = z.object({
     ),
   }),
   nav: z.array(z.object({
-    href: z.string().startsWith('/'),
+    href: sitePath(),
     label: z.string().min(1),
   })).min(1),
   header: z.object({
@@ -203,8 +205,9 @@ export const siteSchema = z.object({
       pages: z.array(z.object({
         label: nonBlank(text),
         // 站内路径：命令面板按「站内直达」消费这些 href，
-        // 混入外站或 javascript: 方案会让「站内导航」变成任意跳转
-        href: z.string().min(1).startsWith('/', '页面路径必须是以 / 开头的站内路径'),
+        // 混入外站或 javascript: 方案会让「站内导航」变成任意跳转。
+        // 协议相对 URL（//evil.com）同样是外站，必须一并挡掉。
+        href: sitePath(),
       })).min(1),
       pagesTitle: nonBlank(text),
       postsTitle: nonBlank(text),
@@ -354,7 +357,7 @@ export const siteSchema = z.object({
     giteeLabel: nonBlank(text),
     copyrightTemplate: template('{year}', '{name}'),
     links: z.array(z.object({
-      href: z.string().startsWith('/'),
+      href: sitePath(),
       label: nonBlank(text),
     })).min(1),
     techNote: nonBlank(text),

@@ -1,0 +1,14 @@
+import { z } from 'astro/zod';
+
+/**
+ * 站内路径约束。
+ *
+ * 单纯 startsWith('/') 会放行协议相对 URL（//evil.com/x）与反斜杠写法（/\evil.com），
+ * 浏览器会把它们解析成外站（new URL('//evil.com/x', site) === 'https://evil.com/x'），
+ * 于是「站内导航」实际变成任意外部跳转。
+ * 正则要求斜杠后不能再跟斜杠或反斜杠。
+ */
+export const SITE_PATH_RE = /^\/(?![/\\])/;
+
+/** 站内路径（必须是 / 开头，且不是协议相对 URL） */
+export const sitePath = () => z.string().regex(SITE_PATH_RE, '必须是以 / 开头的站内路径（不能是 // 或 /\\ 开头的外站地址）');

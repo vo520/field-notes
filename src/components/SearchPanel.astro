@@ -117,6 +117,38 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
       : item.url.includes('/articles/')
         ? 'article'
         : 'page';
+
+    /**
+     * 渲染 Pagefind 摘要。
+     *
+     * Pagefind 的 excerpt 是带 <mark> 高亮的 HTML 片段，索引里存的是
+     * 解码后的正文——文章代码块里出现的 <img onerror=...> 之类字面量
+     * 可能在重组摘要窗口时还原成真实标签。直接 innerHTML 就会执行。
+     * 这里用 DOMParser 解析后只保留 <mark>，其余节点降级为纯文本。
+     */
+    const renderExcerpt = (target: HTMLElement, html: string) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const walk = (node: Node, host: Node) => {
+        node.childNodes.forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            host.appendChild(document.createTextNode(child.textContent ?? ''));
+            return;
+          }
+          if (!(child instanceof Element)) return;
+          const tag = child.tagName.toLowerCase();
+          if (tag === 'mark') {
+            const mark = document.createElement('mark');
+            walk(child, mark);
+            host.appendChild(mark);
+            return;
+          }
+          // 其它标签一律降级：保留文字，丢掉标签本身
+          walk(child, host);
+        });
+      };
+      walk(doc.body, target);
+    };
+
     const renderHistory = () => {
       if (!history || !historyItems) return;
       const entries = readHistory();
@@ -249,7 +281,10 @@ const errorCopy = import.meta.env.PROD ? copy.error : copy.devError;
               ? copy('typeArticle')
               : copy('typePage');
           title.textContent = item.meta.title ?? item.url;
-          excerpt.innerHTML = item.excerpt;
+          // Pagefind 的 excerpt 是带 <mark> 高亮的 HTML 片段，
+          // 直接 innerHTML 会把索引里的任意标记当成真实标签渲染。
+          // 只放行 <mark>，其余一律降级为文本。
+          renderExcerpt(excerpt, item.excerpt);
           link.append(type, title, excerpt);
           entry.append(link);
           results.append(entry);

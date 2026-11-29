@@ -66,9 +66,18 @@ const highlight = siteConfig.ui.searchHighlight;
   // —— 外链加固：站外链接统一 target=_blank + rel=noopener noreferrer ——
   // 新 Markdown 处理器下构建期注入需额外依赖，改在这里做；站内与相对链接不动
   const siteOrigin = window.location.origin;
+  // 可执行协议：正文里的 markdown 链接可能带 javascript:，
+  // 之前的判断是「非 http(s) 就跳过」，等于把危险协议原样放行。
+  const DANGEROUS_PROTOCOL = /^(javascript|data|vbscript|blob|file):/i;
   document.querySelectorAll<HTMLAnchorElement>('.prose a[href]').forEach((anchor) => {
     try {
       const url = new URL(anchor.getAttribute('href') ?? '', siteOrigin);
+      if (DANGEROUS_PROTOCOL.test(url.protocol)) {
+        // 去掉可执行地址，保留文字内容：链接本身仍可读，但点了不会执行脚本
+        anchor.removeAttribute('href');
+        anchor.setAttribute('aria-disabled', 'true');
+        return;
+      }
       if (!/^https?:$/.test(url.protocol) || url.origin === siteOrigin) return;
       anchor.target = '_blank';
       const rel = new Set((anchor.getAttribute('rel') ?? '').split(/\s+/).filter(Boolean));
