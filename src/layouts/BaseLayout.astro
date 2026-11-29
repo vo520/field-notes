@@ -108,6 +108,8 @@ const structuredData = {
     <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={ogUrl} />
     <meta property="og:site_name" content={siteConfig.name} />
+    {/* 站点语言是简体中文：社交平台据此选择本地化卡片与字体，不给会退回默认语言判定 */}
+    <meta property="og:locale" content="zh_CN" />
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />

@@ -44,6 +44,8 @@ const projectJsonLd = {
   '@type': 'SoftwareSourceCode',
   name: data.title,
   description: data.description,
+  // url 是该内容的规范地址：与 codeRepository（源码仓库）不同，指向站内项目页
+  url: new URL(`/projects/${project.id}/`, Astro.site).href,
   ...(data.cover ? { image: new URL(data.cover, Astro.site).href } : {}),
   dateCreated: data.publishedAt.toISOString(),
   ...(data.updatedAt ? { dateModified: data.updatedAt.toISOString() } : {}),

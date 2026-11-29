@@ -1,6 +1,7 @@
 {
   "about": {
     "metaTitleTemplate": "关于 {name}",
+    "description": "Nice 的个人主页：全栈开发者的技术栈、写作记录、联系方式与工作经历，从需求梳理到上线交付的完整视角。",
     "eyebrow": "ABOUT NICE",
     "title": "我不只写代码，也负责让产品落地。",
     "factsAriaLabel": "个人简介",

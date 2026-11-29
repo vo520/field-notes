@@ -306,6 +306,9 @@ export const siteSchema = z.object({
   }),
   about: z.object({
     metaTitleTemplate: template('{name}'),
+    // 关于页的独立 meta description：缺省会回落到站点描述，与首页完全相同，
+    // 两张收录页描述一致会让搜索引擎难以区分。
+    description: nonBlank(text),
     eyebrow: nonBlank(text),
     title: nonBlank(text),
     factsAriaLabel: nonBlank(text),

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { extname, join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -695,6 +695,29 @@ describe('static site build', () => {
       expect(pagesWithOgImage).toBe(listHtmlFiles('dist').length - 1);
     });
 
+    it('gives every indexable page a distinct meta description', () => {
+      // 两张收录页共用同一段描述时，搜索引擎无法区分两者：
+      // 例如关于页曾回落到站点描述，与首页完全相同。缺省回落必须显式补齐独立描述。
+      const byDescription = new Map<string, string[]>();
+
+      for (const file of listHtmlFiles('dist')) {
+        const html = readFileSync(file, 'utf8');
+        // noindex 页不进搜索结果，描述重复不影响收录
+        if (/<meta name="robots" content="noindex/.test(html)) continue;
+        const description = html.match(/<meta name="description" content="([^"]*)"/)?.[1]?.trim();
+        if (!description) continue;
+        const files = byDescription.get(description) ?? [];
+        files.push(file);
+        byDescription.set(description, files);
+      }
+
+      const duplicated = [...byDescription.entries()]
+        .filter(([, files]) => files.length > 1)
+        .map(([description, files]) => `${description.slice(0, 40)}… → ${files.join(', ')}`);
+
+      expect(duplicated, duplicated.slice(0, 3).join('\n')).toEqual([]);
+    });
+
     it('publishes every tech stack as a reachable page without polluting search', () => {
       const graph = readFileSync('dist/stacks/index.html', 'utf8');
       const slugs = [...graph.matchAll(/href="\/stacks\/([^/]+)\/"/g)].map((match) => match[1]!);
@@ -907,6 +930,70 @@ describe('static site build', () => {
         }
       }
       expect(blocks).toBeGreaterThan(0);
+    });
+
+    it('ships the complete social card metadata on every indexable page', () => {
+      // 社交平台按 og:locale 选本地化卡片与字体，缺了会退回默认语言判定
+      const required = [
+        'og:type', 'og:title', 'og:description', 'og:url',
+        'og:site_name', 'og:locale', 'og:image',
+        'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image',
+      ];
+      const problems: string[] = [];
+      let checked = 0;
+
+      for (const file of listHtmlFiles('dist')) {
+        const html = readFileSync(file, 'utf8');
+        // CMS 入口页是 Sveltia 的静态壳，不走 BaseLayout，没有社交图元信息
+        if (!/<meta property="og:/.test(html)) continue;
+        checked += 1;
+        for (const key of required) {
+          const attribute = key.startsWith('og:') ? `property="${key}"` : `name="${key}"`;
+          if (!html.includes(attribute)) problems.push(`${file}: 缺 ${key}`);
+        }
+      }
+
+      expect(checked, '未找到任何带社交元信息的页面').toBeGreaterThan(0);
+      expect(problems, problems.slice(0, 3).join('\n')).toEqual([]);
+    });
+
+    it('gives every content node in JSON-LD a url pointing at its own page', () => {
+      // 内容型节点（文章/项目/简历）必须带 url 指向自身：
+      // Google 的 Article 结构化数据要求 canonical url，缺了会被判为字段不完整。
+      const contentTypes = ['Article', 'BlogPosting', 'SoftwareSourceCode', 'ProfilePage'];
+      const problems: string[] = [];
+      let checked = 0;
+
+      for (const file of listHtmlFiles('dist')) {
+        const html = readFileSync(file, 'utf8');
+        const match = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/);
+        if (!match) continue;
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(match[1]!);
+        } catch {
+          continue;
+        }
+        const graph = (parsed as { '@graph'?: unknown[] })['@graph'] ?? [parsed];
+        const self = new URL(
+          `https://blog.ytn520.top/${relative('dist', file).replace(/index\.html$/, '').replace(/\.html$/, '')}`,
+        ).href;
+
+        for (const node of graph as Record<string, unknown>[]) {
+          const type = node['@type'] as string;
+          if (!contentTypes.includes(type)) continue;
+          checked += 1;
+          if (typeof node.url !== 'string') {
+            problems.push(`${file}: ${type} 缺 url`);
+          } else if (node.url !== self) {
+            problems.push(`${file}: ${type} 的 url=${node.url} 不是自身 ${self}`);
+          }
+        }
+      }
+
+      expect(checked, '未找到任何内容型 JSON-LD 节点').toBeGreaterThan(0);
+      expect(problems, problems.slice(0, 3).join('\n')).toEqual([]);
     });
 
   });

@@ -361,6 +361,7 @@ collections:
             widget: object
             fields:
               - { name: metaTitleTemplate, label: 浏览器标题模板, widget: string, pattern: ['\{name\}', '必须包含 {name} 占位符'], hint: '必须包含 {name}' }
+              - { name: description, label: 搜索摘要描述, widget: text, hint: '独立于站点描述：与首页共用同一段描述会让两张收录页难以区分' }
               - { name: eyebrow, label: 英文小标题, widget: string }
               - { name: title, label: 主标题, widget: string }
               - { name: factsAriaLabel, label: 简介无障碍标签, widget: string }

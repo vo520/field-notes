@@ -46,6 +46,8 @@ const stats = [
 
 const profileJsonLd = {
   '@type': 'ProfilePage',
+  // url 是该页面的规范地址：内容型结构化数据都应带上，缺了会被判为字段不完整
+  url: new URL('/resume/', Astro.site).href,
   mainEntity: {
     '@type': 'Person',
     name: siteConfig.author.name,

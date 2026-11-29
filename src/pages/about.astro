@@ -18,7 +18,10 @@ const wechatQrSrc = siteConfig.social.wechatQr && existsSync(`public${siteConfig
   : '';
 ---
 
-<BaseLayout title={siteConfig.about.metaTitleTemplate.replace('{name}', siteConfig.author.name)}>
+<BaseLayout
+  title={siteConfig.about.metaTitleTemplate.replace('{name}', siteConfig.author.name)}
+  description={siteConfig.about.description}
+>
   <div class="container about-page" data-pagefind-body>
     <header>
       <p class="eyebrow">{siteConfig.about.eyebrow}</p>

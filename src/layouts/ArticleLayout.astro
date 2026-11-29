@@ -73,6 +73,9 @@ const articleJsonLd = {
   '@type': 'BlogPosting',
   headline: data.title,
   description: data.description,
+  // url 是该内容的规范地址：Google 的 Article 结构化数据要求它，
+  // 缺了只给 mainEntityOfPage 会被判定为字段不完整。
+  url: new URL(`/articles/${article.id}/`, Astro.site).href,
   ...(data.cover ? { image: new URL(data.cover, Astro.site).href } : {}),
   datePublished: data.publishedAt.toISOString(),
   ...(data.updatedAt ? { dateModified: data.updatedAt.toISOString() } : {}),
