@@ -435,6 +435,13 @@ describe('light monochrome layout', () => {
     expect(shortcuts).toContain("document.querySelector('dialog[open]')");
   });
 
+  it('aborts a pending g-sequence when an unrelated shortcut fires', () => {
+    const shortcuts = read('src/components/KeyboardShortcuts.astro');
+    // t 是独立动作：按 g 后按 t 若不清零，1.5s 内再按 h/a/p/s 会误跳转
+    const themeBranch = shortcuts.match(/if \(key === 't' \|\| key === 'T'\) \{[^}]*\}/)?.[0] ?? '';
+    expect(themeBranch).toContain('pendingGoto = 0');
+  });
+
   it('renders shortcut keys with kbd semantics and monospace keycaps', () => {
     const shortcuts = read('src/components/KeyboardShortcuts.astro');
 
@@ -602,6 +609,17 @@ describe('light monochrome layout', () => {
     expect(shortcuts).toContain(".site-nav.is-open");
     expect(header).toContain(".site-nav.is-open");
     expect(palette).toContain(".site-nav.is-open");
+  });
+
+  it('keeps every mobile nav link reachable in a short viewport', () => {
+    const header = read('src/components/Header.astro');
+    const openRule = header.match(/\.site-nav\.is-open \{[^}]*\}/)?.[0] ?? '';
+    // 背景被锁滚动，短视口下底部链接会落在可视区外；导航层必须自己限高并可滚
+    expect(openRule).toContain('overflow-y: auto');
+    expect(openRule).toContain('max-height: calc(100dvh');
+    expect(openRule).toContain('var(--header-height)');
+    // 阻止滚动穿透到被锁的背景
+    expect(openRule).toContain('overscroll-behavior: contain');
   });
 
   it('keeps modals mutually exclusive and exposes search results to assistive tech', () => {

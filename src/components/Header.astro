@@ -318,6 +318,12 @@ const isActive = (href: string) => href === '/' ? currentPath === '/' : currentP
 
     .site-nav.is-open {
       display: grid;
+      /* 短视口（横屏手机、分屏）下导航层会高过可视区；背景已锁滚动，
+         不限制高度的话底部链接永远点不到。让菜单自身可滚，并阻止滚动穿透。 */
+      max-height: calc(100vh - var(--header-height) - 32px - var(--sat, 0px));
+      max-height: calc(100dvh - var(--header-height) - 32px - var(--sat, 0px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .site-nav a {

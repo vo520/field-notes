@@ -104,6 +104,9 @@ const copy = siteConfig.ui.shortcuts;
         return;
       }
       if (key === 't' || key === 'T') {
+        // t 是独立动作，不属于 g 前缀序列；不清零的话按 g 后再按 t，
+        // 1.5s 内接着按 h/a/p/s 仍会误跳转。
+        pendingGoto = 0;
         const themeToggle = document.querySelector('[data-theme-toggle]');
         if (themeToggle instanceof HTMLButtonElement) themeToggle.click();
         return;
