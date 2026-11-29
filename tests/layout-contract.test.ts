@@ -165,6 +165,18 @@ describe('后台到前端的数据契约', () => {
     // 文章列表页的路径卡片与筛选按钮复用同一份去重结果，口径一致
     const articlesPage = read('src/pages/articles/index.astro');
     expect(articlesPage).toContain('dedupeChaptersBySlug(copy.chapters)');
+    // 筛选按钮直接消费 pathCards（已去重），不能再遍历原始清单
+    expect(articlesPage).toContain('{pathCards.map((chapter) => (');
+    expect(articlesPage).not.toContain('copy.chapters\n            .filter((chapter) => pathCards.some');
+  });
+
+  it('warns when a resume project slug no longer exists', () => {
+    // 项目改名后 resume.json 里指向它的条目会整条消失：
+    // 不给告警的话简历里少一段经历却毫无提示。
+    const resume = read('src/pages/resume.astro');
+
+    expect(resume).toContain('console.warn(`[resume]');
+    expect(resume).toContain('allProjectIds.has(slug)');
   });
 
   it('后台可改但条件不满足就不显示的字段，都有明确提示', () => {
@@ -615,6 +627,9 @@ describe('light monochrome layout', () => {
     // 内容文件构建期不变，缓存一次即可：serialize 会对每个页面调用一次
     expect(config).toContain('function contentDates()');
     expect(config).toContain('contentDatesCache = loadContentDates()');
+    // serialize 必须走缓存入口，不能每次直接重读全部内容文件
+    expect(config).toContain('contentDates().get(');
+    expect(config).not.toContain('loadContentDates().get(');
     // 列表页与分类页没有 frontmatter，不参与内容日期匹配
     expect(config).toContain("if (!slug || slug.startsWith('categories/')) return item;");
   });

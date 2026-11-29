@@ -319,6 +319,17 @@ describe('project publishing rules', () => {
       expect(stats.filter(({ count }) => count > 0)).toEqual([{ category: '个人品牌', count: 2 }]);
     });
 
+    it('counts categories by slug so whitespace and case variants share one bucket', () => {
+      // 清单里写「个人品牌」、项目里写「 个人品牌 」时属于同一分类：
+      // 不归并的话筛选条显示 1 个分类、点进去却看到 2 个项目，两处数字对不上。
+      const stats = getProjectCategoryStats([
+        { data: { category: '个人品牌' } },
+        { data: { category: ' 个人品牌 ' } },
+      ]);
+
+      expect(stats.filter(({ count }) => count > 0)).toEqual([{ category: '个人品牌', count: 2 }]);
+    });
+
     it('groups tech by slug so case and spacing variants share one filter', () => {
       const stats = getProjectTechStats([
         { data: { tech: ['Vue 3', 'FastAPI', 'vue3'] } },

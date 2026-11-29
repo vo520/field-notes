@@ -218,6 +218,20 @@ describe('static site build', () => {
       expect(articlesIndex).toContain('第 01 篇');
     });
 
+    it('keeps one reading-path card per chapter section', () => {
+      // 路径卡片与章节区块消费同一份去重后的章节清单：
+      // 重复短名会渲染两张一样的卡片，且锚点只对第一个生效（第二个跳不过去）。
+      const html = readFileSync('dist/articles/index.html', 'utf8');
+      const sectionIds = [...html.matchAll(/id="chapter-([^"]+)"/g)].map((match) => match[1]);
+      const cardAnchors = [...html.matchAll(/href="#chapter-([^"]+)"/g)].map((match) => match[1]);
+
+      expect(sectionIds.length, '文章列表页应至少有一个章节区块').toBeGreaterThan(0);
+      // 章节区块本身不能重复
+      expect(new Set(sectionIds).size, `章节区块重复：${sectionIds.join(', ')}`).toBe(sectionIds.length);
+      // 路径卡片与章节区块一一对应：不多不少、不重不漏
+      expect([...cardAnchors].sort()).toEqual([...sectionIds].sort());
+    });
+
     it('keeps the series pager inside the group at both edges', () => {
       const pages = readdirSync('dist/articles', { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
