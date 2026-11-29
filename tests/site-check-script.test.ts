@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -28,8 +29,48 @@ describe('线上巡检脚本', () => {
     expect(script).toContain('/404.html');
     expect(script).toContain('/bookmarks/');
     expect(script).toContain('/admin/');
+    // 后台有第二个页面（评论审核）：同样 noindex、不进 sitemap，
+    // 只写 '/admin/' 断言无法区分它是否被覆盖，必须单独断言完整路径。
+    expect(script).toContain('/admin/review/');
     expect(script).toContain('checkRss');
     expect(script).toContain('checkRobots');
+  });
+
+  it('巡检覆盖所有 noindex 页面，不让后台子页悄悄脱管', () => {
+    // 直接比对产物里的 noindex 页面与巡检的 extraPages：
+    // 两个清单必须完全对齐，否则某个 noindex 页永远不会被检查。
+    const noindexPages: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (entry.name.endsWith('.html')) {
+          const html = readFileSync(path, 'utf8');
+          if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) {
+            noindexPages.push(`/${relative('dist', path).replace(/index\.html$/, '').replace(/\.html$/, '')}`);
+          }
+        }
+      }
+    };
+    walk('dist');
+
+    expect(noindexPages.length, '应至少存在 noindex 页面').toBeGreaterThan(0);
+    const script = read('scripts/check-site.mjs');
+
+    // 必须从 extraPages 数组本身取值比对：只看脚本全文里「提到过」某个路径
+    // 是假阳性——路径出现在别处（注释、其它数组）同样会通过。
+    const extraBlock = /const extraPages\s*=\s*\[([\s\S]*?)\]/.exec(script)?.[1] ?? '';
+    expect(extraBlock, '巡检脚本里找不到 extraPages 列表').not.toBe('');
+    const extraPaths = [...extraBlock.matchAll(/\$\{base\}([^'"`]+)|'(\/[^']+)'/g)].map((match) => match[1] ?? match[2]);
+
+    for (const page of noindexPages) {
+      // 404 走 /404.html，其余按目录形式出现
+      const needle = page === '/404' ? '/404.html' : `${page}/`;
+      expect(
+        extraPaths.some((path) => path === needle || path === needle.replace(/\/$/, '')),
+        `巡检未覆盖 noindex 页面 ${page}（extraPages: ${extraPaths.join(', ')}）`,
+      ).toBe(true);
+    }
   });
 
   it('CMS 后台页按后台壳层单独判定，不套用内容页标准', () => {

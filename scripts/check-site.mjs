@@ -215,8 +215,16 @@ async function main() {
   if (pages.length === 0) throw new Error('sitemap 中没有页面');
   if (pages.length > MAX_PAGES) throw new Error(`页面数 ${pages.length} 超过上限 ${MAX_PAGES}`);
 
-  // sitemap 排除但用户可达的页面（搜索页、收藏页、404 页、后台）也要巡检
-  const extraPages = [`${base}/search/`, `${base}/bookmarks/`, `${base}/404.html`, `${base}/admin/`];
+  // sitemap 排除但用户可达的页面（搜索页、收藏页、404 页、后台）也要巡检。
+  // /admin/review/ 是后台的第二个页面（评论审核），同样 noindex、不进 sitemap，
+  // 漏掉它就等于该页的任何故障都不会被发现。
+  const extraPages = [
+    `${base}/search/`,
+    `${base}/bookmarks/`,
+    `${base}/404.html`,
+    `${base}/admin/`,
+    `${base}/admin/review/`,
+  ];
   const queue = [...pages, ...extraPages];
   const totalPages = queue.length;
 

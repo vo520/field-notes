@@ -279,7 +279,10 @@ export function sortArticlesForReading<T extends ChapterLinked & DatedEntry>(
 export function dedupeChaptersBySlug(chapters: readonly ArticleChapter[]): ArticleChapter[] {
   const seen = new Set<string>();
   return chapters.filter((chapter) => {
-    const slug = toTagSlug(chapter.slug);
+    // 与 article-chapter-guard 的守卫口径一致：原始清单里 slug 可能缺失或不是字符串，
+    // 直接 toTagSlug 会因 .normalize() 抛错，把整站构建打挂。
+    const raw = typeof chapter.slug === 'string' ? chapter.slug : '';
+    const slug = toTagSlug(raw);
     if (seen.has(slug)) return false;
     seen.add(slug);
     return true;
