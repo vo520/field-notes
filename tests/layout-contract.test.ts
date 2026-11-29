@@ -316,6 +316,19 @@ describe('后台到前端的数据契约', () => {
     // 失败重试若命中 CDN 旧缓存仍会误拦，直读必须禁用 HTTP 缓存
     expect(adminPage).toContain("cache: 'no-store'");
   });
+
+  it('读取 GitHub 响应的 body 也在超时窗口内，避免 preSave 卡死', () => {
+    const adminPage = read('src/pages/admin/index.astro');
+    // fetch() 在响应头到达时就 resolve；若只读头就清 timer，服务端返回头后挂起 body
+    // 会让 await response.json()/text() 永久 pending，保存操作卡死。
+    const fn = adminPage.match(/async function fetchWithTimeout\([\s\S]*?\n      \}/)?.[0] ?? '';
+    // body 的 text() 必须在清 timer 之前完成（即与 fetch 共用同一 controller）
+    expect(fn).toMatch(/const body = await response\.text\(\)/);
+    expect(fn.indexOf('response.text()')).toBeLessThan(fn.indexOf('window.clearTimeout'));
+    // 三个调用点都改为消费已读完的 body，不再各自 await response.json()/file.text()
+    expect(adminPage).not.toMatch(/await response\.json\(\)/);
+    expect(adminPage).not.toMatch(/await file\.text\(\)/);
+  });
 });
 
 describe('light monochrome layout', () => {
@@ -1162,6 +1175,10 @@ describe('light monochrome layout', () => {
     // 钉屏只显示当前面板，键盘用户需要一份聚焦时显形的等价项目入口
     expect(scrollGallery).toContain('class="scroll-gallery__keyboard"');
     expect(scrollGallery).toContain('.scroll-gallery__keyboard:focus-within');
+    // configure() 清空全部 dot 的 active 后必须恢复首个：apply() 在 index===current
+    // 时提前返回，页顶首帧 progress=0 会让当前面板对应的圆点永远不亮
+    const configureRule = scrollGallery.match(/const configure = \(\) => \{[\s\S]*?\n    \};/)?.[0] ?? '';
+    expect(configureRule).toContain("dots[0]?.classList.add('active')");
     expect(commandPalette).toContain('.command-dialog input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }');
     // 命令面板要有可见关闭入口；列表不占 Tab 位，输入框与关闭按钮形成完整焦点循环
     expect(commandPalette).toContain('data-command-close');

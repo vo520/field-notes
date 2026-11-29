@@ -58,4 +58,26 @@ describe('线上巡检脚本', () => {
     // 会把本地调试站点误判成「未跳转 HTTPS」。
     expect(script).toMatch(/base\.startsWith\('https:\/\/'\)/);
   });
+
+  it('数值配置非法时提前退出，不产生零 worker 的静默全通过', () => {
+    const script = read('scripts/check-site.mjs');
+    // CONCURRENCY=4x → NaN → Array.from({length: NaN}) 生成 0 个 worker，
+    // 一张页面都不请求却输出「失败 0 项」exit 0。入口必须校验为正整数。
+    expect(script).toMatch(/Number\.isSafeInteger\(value\)/);
+    expect(script).toMatch(/SITE_CHECK_CONCURRENCY/);
+    expect(script).toMatch(/SITE_CHECK_MAX_PAGES/);
+    expect(script).toMatch(/SITE_CHECK_TIMEOUT_MS/);
+    expect(script).toMatch(/value < 1/);
+  });
+
+  it('附加检查的异常只记入失败清单，不吞掉 worker 阶段的失败项', () => {
+    const script = read('scripts/check-site.mjs');
+    // checkRss/checkRobots 内部无 try/catch，裸 Promise.all 会整体 reject，
+    // 让 main().catch 只打印堆栈，worker 已积累的 failures 全部丢失。
+    expect(script).toMatch(/checkRss\(\),[\s\S]*?checkHttpsRedirect\(\),/);
+    expect(script).toMatch(/\.map\(\(task, index\) => task\.catch\(/);
+    expect(script).toContain('failures.push');
+    // 三项检查都要挂 catch，不能只靠 checkHttpsRedirect 自带的 try/catch
+    expect(script).toMatch(/\['RSS', 'robots\.txt', 'HTTPS 跳转'\]/);
+  });
 });

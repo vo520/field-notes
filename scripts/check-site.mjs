@@ -9,6 +9,20 @@ const CONCURRENCY = Number(process.env.SITE_CHECK_CONCURRENCY ?? 4);
 const REQUEST_TIMEOUT_MS = Number(process.env.SITE_CHECK_TIMEOUT_MS ?? 15_000);
 const failures = [];
 
+// 数值配置写错（如 CONCURRENCY=4x → NaN）会让 Array.from({length: NaN}) 生成 0 个 worker，
+// 一张页面都不请求却输出「失败 0 项」并 exit 0，静默掩盖线上故障。
+// MAX_PAGES NaN 则让上限比较恒为 false，同样失效。入口统一校验为正整数。
+for (const [name, value] of [
+  ['SITE_CHECK_MAX_PAGES', MAX_PAGES],
+  ['SITE_CHECK_CONCURRENCY', CONCURRENCY],
+  ['SITE_CHECK_TIMEOUT_MS', REQUEST_TIMEOUT_MS],
+]) {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    console.error(`${name} 必须是正整数，当前为「${process.env[name] ?? value}」`);
+    process.exit(2);
+  }
+}
+
 // SITE_URL 为空串或漏了协议时，base 会是空串或裸域名，拼出来的 URL 无法解析，
 // fetch 抛出的 "Failed to parse URL" 对使用者毫无指向性。这里提前拦下来并说清楚。
 if (!base) {
@@ -219,7 +233,16 @@ async function main() {
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
 
-  await Promise.all([checkRss(), checkRobots(), checkHttpsRedirect()]);
+  // 与 worker 同样：单项附加检查的网络异常只记入失败清单，
+  // 不能让 Promise.all 整体 reject 吞掉 worker 阶段已积累的失败项。
+  await Promise.all([
+    checkRss(),
+    checkRobots(),
+    checkHttpsRedirect(),
+  ].map((task, index) => task.catch((error) => {
+    const label = ['RSS', 'robots.txt', 'HTTPS 跳转'][index];
+    failures.push(`${label} 检查异常：${error instanceof Error ? error.message : error}`);
+  })));
 
   console.log(`检查了 ${totalPages} 个页面，失败 ${failures.length} 项`);
   if (failures.length > 0) {

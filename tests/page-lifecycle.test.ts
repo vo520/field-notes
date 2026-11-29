@@ -89,6 +89,38 @@ describe('page lifecycle', () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 
+  it('runs a late-resolving cleanup immediately when another page-load interleaved', async () => {
+    const { registerPageInit } = await loadLifecycle();
+    const cleanupA = vi.fn();
+    const resolvers: Array<(value: () => void) => void> = [];
+    registerPageInit(() => new Promise<() => void>((resolve) => { resolvers.push(resolve); }));
+
+    // Page A：异步 init 开始但尚未 resolve
+    mockDocument.dispatch('DOMContentLoaded');
+    mockDocument.dispatch('astro:page-load');
+    expect(resolvers).toHaveLength(1);
+
+    // 导航到 Page B：代际递增、body 更换，page-load 触发第二个异步 init
+    mockDocument.dispatch('astro:before-swap');
+    mockDocument.body = {} as HTMLElement;
+    mockDocument.dispatch('astro:page-load');
+    expect(resolvers).toHaveLength(2);
+
+    // Page A 的 init 此时才 resolve：它属于旧页面，清理必须立即执行，
+    // 不能被登记进当前页面、拖到下一次 swap 才跑（旧 matchMedia 监听会一直泄漏）
+    resolvers[0]!(cleanupA);
+    await vi.waitFor(() => expect(cleanupA).toHaveBeenCalledTimes(1));
+
+    // Page B 的 cleanup 属于当前代，应先登记、到下一次 swap 才执行；
+    // 且 Page A 的 cleanup 不能被错误登记后在 swap 时二次执行
+    const cleanupB = vi.fn();
+    resolvers[1]!(cleanupB);
+    await vi.waitFor(() => expect(cleanupB).toHaveBeenCalledTimes(0));
+    mockDocument.dispatch('astro:before-swap');
+    expect(cleanupB).toHaveBeenCalledTimes(1);
+    expect(cleanupA).toHaveBeenCalledTimes(1);
+  });
+
   it('runs once when View Transitions are unavailable', async () => {
     const { registerPageInit } = await loadLifecycle();
     const init = vi.fn();

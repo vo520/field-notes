@@ -104,6 +104,9 @@ const enabled = projects.length > 1;
       root.dataset.active = '1';
       current = 0;
       panels[0]?.classList.add('is-current');
+      // apply() 在 index===current 时会提前返回，页顶首帧 progress=0 同样命中；
+      // configure() 刚清空了全部 dot 的 active，若不在此恢复首个，它永远不亮。
+      dots[0]?.classList.add('active');
       stopStage = observeStageProgress(root, apply);
     };
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');

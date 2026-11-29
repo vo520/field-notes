@@ -112,11 +112,16 @@ if (!cmsRepo || !cmsBranch) {
       // GitHub API/raw 偶发挂起时不能让 preSave 钩子一直 await 卡住保存；超时后走既有 catch 降级
       const FETCH_TIMEOUT_MS = 8_000;
 
-      async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+      // 返回响应 + 已读完的文本：body 读取必须在超时窗口内完成。
+      // 只等响应头就清 timer 的话，服务端返回头后挂起 body 会让读 body 的 await
+      // 永久 pending，preSave 钩子卡死保存；把 text() 纳入同一 controller 即可超时降级。
+      async function fetchWithTimeout(url: string, init?: RequestInit): Promise<{ response: Response; body: string }> {
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         try {
-          return await fetch(url, { ...init, signal: controller.signal });
+          const response = await fetch(url, { ...init, signal: controller.signal });
+          const body = await response.text();
+          return { response, body };
         } finally {
           window.clearTimeout(timer);
         }
@@ -162,14 +167,14 @@ if (!cmsRepo || !cmsBranch) {
       /** 直读仓库（不缓存），供保存分类清单时与「即将写入的清单」做反向比对 */
       async function fetchSiteCategories(): Promise<string[] | null> {
         try {
-          const response = await fetchWithTimeout(CATEGORIES_JSON_URL, {
+          const { response, body } = await fetchWithTimeout(CATEGORIES_JSON_URL, {
             // 校验用途必须拿仓库最新内容；同会话刚保存过清单时浏览器 CDN 缓存会是旧值
             cache: 'no-store',
             headers: { Accept: 'application/vnd.github+json' },
           });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-          const file = (await response.json()) as { content?: unknown };
+          const file = JSON.parse(body) as { content?: unknown };
           if (typeof file.content !== 'string') throw new Error('projects.json 内容为空');
 
           const binary = atob(file.content.replace(/\s/g, ''));
@@ -246,14 +251,14 @@ if (!cmsRepo || !cmsBranch) {
 
         try {
           const categories = await loadCategories();
-          const response = await fetchWithTimeout(PROJECTS_TREE_URL, {
+          const { response, body } = await fetchWithTimeout(PROJECTS_TREE_URL, {
             // 同会话刚新建项目后树会变化，不读缓存才能拿到新项目
             cache: 'no-store',
             headers: { Accept: 'application/vnd.github+json' },
           });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-          const tree = (await response.json()) as {
+          const tree = JSON.parse(body) as {
             tree?: { path?: unknown; type?: unknown }[];
             truncated?: boolean;
           };
@@ -276,9 +281,8 @@ if (!cmsRepo || !cmsBranch) {
           }
 
           const items = await Promise.all(paths.map(async (path) => {
-            const file = await fetchWithTimeout(`${PROJECTS_RAW_BASE}${path}`);
+            const { response: file, body: source } = await fetchWithTimeout(`${PROJECTS_RAW_BASE}${path}`);
             if (!file.ok) throw new Error(`HTTP ${file.status}：${path}`);
-            const source = await file.text();
             const frontmatter = readProjectFrontmatter(source);
             return {
               id: path.slice(PROJECTS_DIR.length).replace(/\.mdx?$/, ''),

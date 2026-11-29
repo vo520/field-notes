@@ -52,12 +52,18 @@ export function registerPageInit(init: PageInit): void {
     if (lastBody === body && lastGeneration === generation) return;
     lastBody = body;
     lastGeneration = generation;
+    // 发起这一代 init 时的快照：异步回调回来后必须用它们判定归属。
+    // 不能读 lastGeneration/lastBody——后续导航的 run() 会把它们覆盖成新页面值，
+    // 让旧页面的延迟 cleanup 误判为「当前代」而被登记，拖到下一次 swap 才执行，
+    // 期间的 matchMedia/滚动监听会一直泄漏。
+    const initBody = body;
+    const initGeneration = generation;
     const result = init();
     if (result instanceof Promise) {
       result.then((cleanup) => {
         if (typeof cleanup !== 'function') return;
         // 异步初始化期间发生了页面切换：清理函数属于旧页面，立即执行而不是留给下一代
-        if (lastGeneration === generation && lastBody === document.body) cleanups.add(cleanup);
+        if (initGeneration === generation && initBody === document.body) cleanups.add(cleanup);
         else cleanup();
       }).catch(() => { /* 异步初始化失败不影响其它模块 */ });
     } else if (typeof result === 'function') {
