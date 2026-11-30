@@ -431,7 +431,7 @@ describe('light monochrome layout', () => {
     expect(palette).toContain("event.key.toLowerCase() === 'k'");
 
     // 阅读位置记忆与恢复
-    expect(reading).toContain('site-reading-positions');
+    expect(reading).toContain('readReadingPositions()');
     expect(reading).toContain('smoothScroll.halt()');
 
     // 代码行号/折叠、搜索高亮、Web Share
@@ -821,7 +821,7 @@ describe('light monochrome layout', () => {
 
     // 卡片阅读进度与位置记忆同一数据源
     expect(card).toContain('data-card-progress');
-    expect(card).toContain('site-reading-positions');
+    expect(card).toContain('readReadingPositions()');
 
     // Service worker 缓存裁剪：上限 + 离线壳保护
     expect(sw).toContain('MAX_ENTRIES');
@@ -1462,6 +1462,25 @@ describe('light monochrome layout', () => {
     expect(card).toContain("if (event.key !== BOOKMARK_KEY) return;");
     expect(bookmarks).toContain("window.addEventListener('storage', onStorage)");
     expect(bookmarks).toContain('event.key !== BOOKMARK_KEY');
+  });
+
+  it('shares one freshness rule between article resume and card progress', () => {
+    const card = read('src/components/ContentCard.astro');
+    const reading = read('src/components/ReadingProgress.astro');
+    const helper = read('src/lib/reading-positions.ts');
+    const importLine = "from '../lib/reading-positions'";
+
+    // 两个消费方必须共用同一份键、TTL 与新鲜度判定；卡片只看 ratio 时，
+    // 已被文章页判为过期的位置仍会在列表里显示「已读 80%」。
+    expect(card).toContain(importLine);
+    expect(reading).toContain(importLine);
+    expect(card).toContain('readReadingPositions()');
+    expect(reading).toContain('readReadingPositions()');
+    expect(card).toContain('isFreshReadingPosition');
+    expect(reading).toContain('isFreshReadingPosition');
+    expect(card).not.toContain("JSON.parse(localStorage.getItem('site-reading-positions')");
+    expect(reading).not.toContain("JSON.parse(localStorage.getItem('site-reading-positions')");
+    expect(helper).toContain('READING_POSITIONS_TTL = 30 * 24 * 60 * 60 * 1000');
   });
 
   it('restores focus after bookmark list re-render (cross-tab and self-delete)', () => {

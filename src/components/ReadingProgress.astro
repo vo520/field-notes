@@ -36,6 +36,12 @@ const resumeCopy = siteConfig.ui.readingResume;
   import { smoothScroll } from '../lib/smooth-scroll';
   import { onScrollFrame } from '../lib/scroll-ticker';
   import { siteConfig } from '../config/site';
+  import {
+    isFreshReadingPosition,
+    readReadingPositions,
+    READING_POSITIONS_KEY,
+    type ReadingPosition,
+  } from '../lib/reading-positions';
 
   registerPageInit(() => {
     const bar = document.getElementById('reading-progress');
@@ -53,37 +59,26 @@ const resumeCopy = siteConfig.ui.readingResume;
     const resumeCopy = siteConfig.ui.readingResume;
 
     // —— 阅读位置记忆：只在当前页有历史记录时提示，记录写入与清理都收敛在本组件 ——
-    const POSITIONS_KEY = 'site-reading-positions';
-    const POSITIONS_TTL = 30 * 24 * 60 * 60 * 1000;
     const RESUME_MIN = 0.05;
     const RESUME_MAX = 0.95;
 
-    type Position = { ratio: number; at: number };
-    const readPositions = (): Record<string, Position> => {
-      try {
-        const raw = JSON.parse(localStorage.getItem(POSITIONS_KEY) ?? '{}');
-        return raw && typeof raw === 'object' ? raw : {};
-      } catch { return {}; }
-    };
     const writePosition = (ratio: number) => {
       try {
-        const all = readPositions();
+        const all = readReadingPositions();
         // 顺手清掉过期条目，防止无界增长
         const now = Date.now();
         for (const [path, entry] of Object.entries(all)) {
-          if (!entry || typeof entry.at !== 'number' || now - entry.at > POSITIONS_TTL) delete all[path];
+          if (!isFreshReadingPosition(entry)) delete all[path];
         }
-        all[window.location.pathname] = { ratio, at: now };
-        localStorage.setItem(POSITIONS_KEY, JSON.stringify(all));
+        all[window.location.pathname] = { ratio, at: now } satisfies ReadingPosition;
+        localStorage.setItem(READING_POSITIONS_KEY, JSON.stringify(all));
       } catch { /* ignore */ }
     };
 
     let savedRatio = -1;
     try {
-      const saved = readPositions()[window.location.pathname];
-      if (saved && typeof saved.ratio === 'number' && Date.now() - saved.at <= POSITIONS_TTL) {
-        savedRatio = saved.ratio;
-      }
+      const saved = readReadingPositions()[window.location.pathname];
+      if (isFreshReadingPosition(saved)) savedRatio = saved.ratio;
     } catch { /* ignore */ }
 
     const maxScroll = () => {

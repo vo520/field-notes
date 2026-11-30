@@ -39,6 +39,25 @@ describe('收藏写入状态机', () => {
     expect(readBookmarks()).toHaveLength(0);
   });
 
+  it('迁移中断后再次读取会补齐旧聚合键里尚未迁移的条目', async () => {
+    // localStorage 配额不足时，上一轮迁移可能只写进了一部分独立 key、
+    // 还没来得及落迁移标记；此时不能因为「已有独立 key」就跳过剩余条目，
+    // 否则用户会永久丢掉那几条收藏。
+    const storage = new MemoryStorage();
+    const first = { href: '/articles/first/', title: '已迁移', type: 'article' };
+    const second = { href: '/articles/second/', title: '未迁移', type: 'article' };
+    storage.setItem('site-bookmarks', JSON.stringify([first, second]));
+    storage.setItem(`site-bookmark:${encodeURIComponent(first.href)}`, JSON.stringify(first));
+    vi.stubGlobal('window', { addEventListener: vi.fn() });
+    vi.stubGlobal('localStorage', storage);
+    vi.resetModules();
+    const { readBookmarks } = await import('../src/lib/bookmarks');
+
+    const entries = readBookmarks();
+    expect(entries.map((entry) => entry.href).sort()).toEqual([first.href, second.href].sort());
+    expect(storage.getItem('site-bookmarks-migrated')).toBe('1');
+  });
+
   it('存储不可用时静默降级而不抛错', async () => {
     const throwingStorage = {
       get length() { throw new Error('denied'); },

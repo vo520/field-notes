@@ -26,12 +26,10 @@ const entryKey = (href: string) => `${ENTRY_PREFIX}${encodeURIComponent(href)}`;
 /** 从独立 key 读出全部收藏；首次使用旧格式时自动迁移 */
 function loadEntries(): BookmarkEntry[] {
   const entries: BookmarkEntry[] = [];
-  let found = false;
   try {
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
       if (!key?.startsWith(ENTRY_PREFIX)) continue;
-      found = true;
       try {
         const value = JSON.parse(localStorage.getItem(key) ?? 'null') as BookmarkEntry | null;
         if (value && typeof value.href === 'string') entries.push(value);
@@ -45,13 +43,17 @@ function loadEntries(): BookmarkEntry[] {
   const migrated = (() => {
     try { return localStorage.getItem(MIGRATED_KEY) !== null; } catch { return true; }
   })();
-  if (!found && !migrated) {
-    // 旧格式迁移：仍只有 site-bookmarks 一份数组
+  if (!migrated) {
+    // 旧格式迁移：聚合键仍是唯一必须读取的来源。
+    // 不能因为「已经有独立 key」就跳过——上一次迁移可能因配额不足只写了一半，
+    // 此时跳过会让剩下的旧收藏永久消失。
     try {
       const raw = JSON.parse(localStorage.getItem(BOOKMARK_KEY) ?? '[]');
       if (Array.isArray(raw)) {
+        const seen = new Set(entries.map((entry) => entry.href));
         for (const value of raw) {
-          if (value && typeof value.href === 'string') {
+          if (value && typeof value.href === 'string' && !seen.has(value.href)) {
+            seen.add(value.href);
             entries.push(value);
             try { localStorage.setItem(entryKey(value.href), JSON.stringify(value)); } catch { /* ignore */ }
           }

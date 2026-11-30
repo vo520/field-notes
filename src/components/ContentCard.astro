@@ -80,22 +80,17 @@ const copy = siteConfig.ui.contentCard;
   import { registerPageInit } from '../lib/page-lifecycle';
   import { siteConfig } from '../config/site';
   import { BOOKMARK_KEY, readBookmarks, toggleBookmark } from '../lib/bookmarks';
+  import { isFreshReadingPosition, readReadingPositions } from '../lib/reading-positions';
   registerPageInit(() => {
     const cleanups: Array<() => void> = [];
 
-    // —— 卡片阅读进度：与 ReadingProgress 共用 site-reading-positions ——
-    const readPositions = (): Record<string, { ratio?: number; at?: number }> => {
-      try {
-        const raw = JSON.parse(localStorage.getItem('site-reading-positions') ?? '{}');
-        return raw && typeof raw === 'object' ? raw : {};
-      } catch { return {}; }
-    };
-    const positions = readPositions();
+    // —— 卡片阅读进度：与 ReadingProgress 共用位置表与 30 天新鲜度口径 ——
+    const positions = readReadingPositions();
     document.querySelectorAll<HTMLElement>('[data-card-progress]').forEach((bar) => {
       const card = bar.closest('article');
       const link = card?.querySelector<HTMLAnchorElement>('.card-link');
       const entry = link ? positions[link.pathname] : undefined;
-      const ratio = typeof entry?.ratio === 'number' ? entry.ratio : undefined;
+      const ratio = isFreshReadingPosition(entry) ? entry.ratio : undefined;
       // 5% 以下视为没读，不展示，避免「点开就退出」也带一条进度
       if (ratio === undefined || ratio < 0.05) return;
       const percent = Math.min(99, Math.max(1, Math.round(ratio * 100)));

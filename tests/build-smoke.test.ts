@@ -477,14 +477,17 @@ describe('static site build', () => {
       // 分类清单以 projects.json 为唯一来源（后台可增删改），测试不再复制一份硬编码顺序
       const categories = [...projectCategories];
 
-      // 分类计数按实际发布的项目统计，与页面上的筛选项计数保持同一口径
+      // 分类计数按实际发布的项目统计，与页面上的筛选项计数保持同一口径：
+      // 生产端 getProjectCategoryStats 用 toTagSlug 归并大小写/全半角差异，
+      // 这里若用原始字符串计数，CMS 里写 Web、项目里写 web 时会误判按钮不存在。
       const counts = new Map<string, number>();
       for (const { data } of publishedProjects) {
-        counts.set(data.category, (counts.get(data.category) ?? 0) + 1);
+        const slug = toTagSlug(data.category);
+        counts.set(slug, (counts.get(slug) ?? 0) + 1);
       }
 
-      const present = categories.filter((category) => (counts.get(category) ?? 0) > 0);
-      const absent = categories.filter((category) => (counts.get(category) ?? 0) === 0);
+      const present = categories.filter((category) => (counts.get(toTagSlug(category)) ?? 0) > 0);
+      const absent = categories.filter((category) => (counts.get(toTagSlug(category)) ?? 0) === 0);
 
       expect(present.length).toBeLessThan(categories.length);
       // 筛选条现在有分类/状态/技术三类按钮，这里只数分类按钮
@@ -493,7 +496,7 @@ describe('static site build', () => {
       ['全部', ...present].forEach((category) => {
         const buttonStart = projects.indexOf(`data-project-filter="${category}"`);
         const filterButton = projects.slice(buttonStart, projects.indexOf('</button>', buttonStart));
-        const expected = category === '全部' ? publicProjects.length : (counts.get(category) ?? 0);
+        const expected = category === '全部' ? publicProjects.length : (counts.get(toTagSlug(category)) ?? 0);
 
         expect(buttonStart).toBeGreaterThan(-1);
         expect(filterButton).toContain(`data-project-filter-count="${expected}"`);

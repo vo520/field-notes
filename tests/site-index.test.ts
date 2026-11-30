@@ -156,6 +156,30 @@ describe('site index loader', () => {
     expect(store.get('site-index-cache')).toBeUndefined();
   });
 
+  it('rejects protocol-relative and control-character paths from cache and network', async () => {
+    // startsWith('/') 会放行 //evil.com 与 /\evil.com：页脚「随便看看」和命令面板
+    // 把它们当站内链接交给 navigate，用户会被送到外站。缓存路径同样要挡住。
+    const broken = {
+      pages: [{ label: '外站', href: '//evil.com/x' }],
+      articles: [{ label: '反斜杠', href: '/\\evil.com' }],
+      projects: [{ label: '正常', href: '/projects/demo/' }],
+      randomTargets: ['/articles/demo/', '//evil.com/x', '/\t//evil.com/x'],
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => broken,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { loadSiteIndex } = await loadIndexer();
+    await expect(loadSiteIndex()).resolves.toBeNull();
+    expect(store.get('site-index-cache')).toBeUndefined();
+
+    store.set('site-index-cache', JSON.stringify({ data: broken, at: Date.now() }));
+    await expect(loadSiteIndex()).resolves.toBeNull();
+    expect(store.get('site-index-cache')).toBeUndefined();
+  });
+
   it('aborts a stalled request after the timeout and returns null', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     let aborted = false;

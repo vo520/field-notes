@@ -1,3 +1,5 @@
+import { isSitePath } from './site-path.ts';
+
 /**
  * 全站清单的客户端加载器。
  *
@@ -61,8 +63,7 @@ const isSiteEntry = (value: unknown): value is SiteIndexPage =>
   && typeof value === 'object'
   && typeof (value as SiteIndexPage).label === 'string'
   && (value as SiteIndexPage).label.length > 0
-  && typeof (value as SiteIndexPage).href === 'string'
-  && (value as SiteIndexPage).href.startsWith('/');
+  && isSitePath((value as SiteIndexPage).href);
 
 const isSiteIndex = (value: unknown): value is SiteIndex => {
   if (!value || typeof value !== 'object') return false;
@@ -76,7 +77,7 @@ const isSiteIndex = (value: unknown): value is SiteIndex => {
     && candidate.pages.every(isSiteEntry)
     && candidate.articles.every(isSiteEntry)
     && candidate.projects.every(isSiteEntry)
-    && candidate.randomTargets.every((target) => typeof target === 'string' && target.startsWith('/'));
+    && candidate.randomTargets.every(isSitePath);
 };
 
 /**
